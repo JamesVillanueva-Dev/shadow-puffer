@@ -1,0 +1,3 @@
+# Move packs contain frames from Ultimate Frame Data GIFs; keep them out of the repo
+*.shadowpack.json
+.DS_Store
