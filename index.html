@@ -23,7 +23,7 @@ button,.btn{font:700 16px Figtree,sans-serif;min-height:44px;padding:0 18px;bord
 button.ghost,.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}button.big{background:var(--sun);color:#2a1d00;font-size:18px;min-height:52px;border-radius:14px}
 button:disabled{opacity:.45;cursor:default}
 input,select{font:16px Figtree,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%}
-:focus-visible{outline:3px solid var(--sun);outline-offset:2px}.muted{color:var(--mut)}.small{font-size:14px}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}.muted{color:var(--mut)}.small{font-size:14px}.warn{color:var(--coral);font-weight:600}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -80,8 +80,8 @@ input,select{font:16px Figtree,sans-serif;min-height:44px;padding:8px 12px;borde
 <section id="setup" class="band"><div class="wrap">
  <div class="setup">
   <div>
-   <div class="spot"><img id="pv" alt="Shadow of a sample fighter mid-move"><div class="puffer"><svg viewBox="0 0 120 120"><use href="#fish"/></svg></div><span class="tag">Who is this, and what move?</span></div>
-   <p class="muted small" style="margin:8px 4px 0">Sample fighters Bruno, Kit, Sir Vale and Nova are made up for this demo. Build real packs in the Move pack tab.</p>
+   <div class="spot"><img id="pv" alt="Shadow of a fighter mid-move"><div class="puffer"><svg viewBox="0 0 120 120"><use href="#fish"/></svg></div><span class="tag">Who is this, and what move?</span></div>
+   <p id="pvNote" class="muted small" style="margin:8px 4px 0" aria-live="polite">Loading the Smash Ultimate shadows…</p>
   </div>
   <div class="panel">
    <h2>Who's playing</h2>
@@ -92,14 +92,15 @@ input,select{font:16px Figtree,sans-serif;min-height:44px;padding:8px 12px;borde
     <label>Starting hearts<select id="optHearts"><option>1</option><option>2</option><option>3</option></select></label>
     <label>Fuse<select id="optFuse"><option value="6,15">Short, 6 to 15 s</option><option value="10,30">Classic, 10 to 30 s</option><option value="20,45">Long, 20 to 45 s</option></select></label>
     <label>Bot skill<select id="optBot"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select></label>
-    <label>Shadows<select id="optPack"><option value="sample">Sample fighters</option><option value="mine">My move pack</option><option value="both">Both</option></select></label>
+    <label>Shadows<select id="optPack"><option value="smash" id="optBuiltin">Smash Ultimate</option><option value="mine">My move pack</option><option value="both">Both</option></select></label>
    </div>
    <p id="packNote" class="muted small"></p>
    <button id="start" class="big" style="width:100%">Start game</button>
   </div>
  </div>
  <details class="how"><summary>How to play</summary><ol>
-  <li>Whoever holds the puffer sees a fighter's shadow mid-move. Type the character and the move, like Mario and Forward Smash. Shorthand works too: fsmash, nair, up b.</li>
+  <li>Whoever holds the puffer sees a Smash Ultimate fighter's shadow, frozen mid-move. Type the character and the move, like Mario and Forward Smash.</li>
+  <li>Shorthand works: fsmash, nair, up b, and nicknames like DK or Falcon. For specials, the special's own name counts too, like Falcon Punch.</li>
   <li>Get the character right and the game tells you so. You still need the move to pass.</li>
   <li>Name both and the puffer passes to the next player with a fresh shadow. The fuse is hidden, lasts 10 to 30 seconds a round, keeps burning as it's passed, and always gives the next holder at least 8 seconds.</li>
   <li>If it pops in your hands you lose a heart. Last one floating wins.</li>
@@ -196,12 +197,13 @@ input[type=range]{padding:0;border:0;background:none;min-height:32px;accent-colo
 <section id="pack" class="band" hidden><div class="wrap">
  <div class="packgrid">
   <div class="panel">
-   <h2>Build a pack from Ultimate Frame Data</h2>
+   <h2>Add more fighters from Ultimate Frame Data</h2>
+   <p class="muted" style="margin:4px 0 0">The game comes with 12 Smash Ultimate fighters. Build a pack for anyone else in a minute.</p>
    <ol class="steps">
     <li>Open a character's page on <a href="https://ultimateframedata.com/mario">ultimateframedata.com</a>, Mario for example.</li>
     <li>Open the console with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>, or <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>J</kbd> on a Mac. Paste the builder and press Enter. The first time, Chrome asks you to type <kbd>allow pasting</kbd>.</li>
-    <li>It reads that page's hitbox GIFs one at a time, picks a frame without hitbox bubbles, and saves a file like <b>mario.shadowpack.json</b>. That takes about 15 seconds.</li>
-    <li>Drop the file here. Repeat for every character you want in the game.</li>
+    <li>It reads the tilts, smashes, aerials and specials one GIF at a time, picks a frame without hitbox bubbles, strips the hurtboxes, and saves a file like <b>mario.shadowpack.json</b>. That takes about half a minute.</li>
+    <li>Drop the file here, then pick My move pack or Both under Shadows on the Play tab.</li>
    </ol>
    <div class="row"><button id="copySnip">Copy builder</button><button id="copyBm" class="ghost">Copy as bookmarklet</button></div>
    <p class="muted small">To use the bookmarklet, make a new bookmark and paste it as the URL. Then click it on any character page instead of using the console.</p>
@@ -214,7 +216,7 @@ input[type=range]{padding:0;border:0;background:none;min-height:32px;accent-colo
 
  <div id="editor" class="editor panel" hidden>
   <div class="cans">
-   <figure><canvas id="cvFrame"></canvas><figcaption>Frame. Click a colour to blank it out, such as a hitbox bubble.</figcaption></figure>
+   <figure><canvas id="cvFrame"></canvas><figcaption>Frame. Click a colour to blank it out, if something other than the fighter is left over.</figcaption></figure>
    <figure><canvas id="cvSil"></canvas><figcaption>The shadow players will see</figcaption></figure>
   </div>
   <div class="ctl">
@@ -231,7 +233,7 @@ input[type=range]{padding:0;border:0;background:none;min-height:32px;accent-colo
 
  <div class="saved"><h2 id="savedTitle">Your shadows</h2><div class="row" style="margin:0"><button id="copyPack" class="ghost">Copy pack</button><button id="clearPack" class="ghost">Delete all</button></div></div>
  <div class="grid" id="mine"></div>
- <p class="credit">Hot-potato rules inspired by Krillion's Puffer Party. Shadows are made from Ultimate Frame Data's hitbox GIFs on your own computer, and packs stay in this browser.</p>
+ <p class="credit">Hot-potato rules inspired by Krillion's Puffer Party. Shadows are made from Ultimate Frame Data's hitbox GIFs of Super Smash Bros. Ultimate, whose characters belong to Nintendo and their other owners. Packs you build stay in this browser.</p>
 </div></section>
 
 <datalist id="dlChars"></datalist><datalist id="dlRoster"></datalist><datalist id="dlMoves"></datalist>
@@ -239,16 +241,37 @@ input[type=range]{padding:0;border:0;background:none;min-height:32px;accent-colo
 <script>
 {
 const MOVES=`Jab 1:jab:jab,jab1|Jab 2:jab:jab2|Jab 3:jab:jab3|Rapid Jab:jab:rapidjab,jabflurry|Rapid Jab Finisher:jab:rapidjabfinisher,jabfinisher|Forward Tilt:ftilt:ftilt,sidetilt,ftiltup,ftiltdown|Up Tilt:utilt:utilt|Down Tilt:dtilt:dtilt|Dash Attack:dashattack:da|Forward Smash:fsmash:fsmash,sidesmash,fsmashup,fsmashdown|Up Smash:usmash:usmash|Down Smash:dsmash:dsmash|Neutral Air:nair:nair,neutralaerial|Forward Air:fair:fair,forwardaerial|Back Air:bair:bair,backaerial,backwardair|Up Air:uair:uair,upaerial|Down Air:dair:dair,downaerial|Neutral Special:neutralb:neutralb,nb,nspecial,b|Side Special:sideb:sideb,sspecial,forwardb|Up Special:upb:upb,uspecial,recovery|Down Special:downb:downb,dspecial|Grab:grab:grab,standinggrab|Dash Grab:grab:dashgrab|Pivot Grab:grab:pivotgrab|Pummel:pummel:pummel|Forward Throw:fthrow:fthrow|Back Throw:bthrow:bthrow,backwardthrow|Up Throw:uthrow:uthrow|Down Throw:dthrow:dthrow|Ledge Attack:ledge:ledgeattack|Getup Attack:getup:getupattack,getup`.split('|').map(s=>{const[n,g,a]=s.split(':');return{n,g,k:[norm(n),...a.split(',')]}});
+/* Move names. Plain function declarations: page.html also stringifies them into the UFD console builder (SNIP). */
 function norm(s){return String(s||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'')}
 function moveOf(s){const k=norm(s);if(!k)return null;for(const m of MOVES)if(m.k.includes(k))return m;return null}
 function moveLoose(s){const k=norm(s);let best=null,bl=0;for(const m of MOVES)for(const a of m.k)if(a.length>1&&k.startsWith(a)&&a.length>bl){best=m;bl=a.length}return best}
 function parseMoveName(t){const par=(t.match(/\(([^)]+)\)/)||[])[1],slot=t.replace(/\([^)]*\)/g,'').trim(),m=moveOf(slot)||moveLoose(slot);return{move:m?m.n:slot,alts:par?[par.trim()]:[]}}
-function decodeGif(u){
+/* Which moves of a UFD character page go in a pack: one per slot (tilts, dash attack, smashes, aerials, specials),
+   the first GIF in page order. PNG info cards, grabs/throws, dodges and misc are skipped.
+   entries: [{cat, name, srcs}] read from the page (DOM in the browser, HTML in scripts/build-pack.mjs). */
+function pickUfdMoves(entries,max){
+  const SLOTS=['ftilt','utilt','dtilt','dashattack','fsmash','usmash','dsmash','nair','fair','bair','uair','dair','neutralb','sideb','upb','downb'],seen=new Set(),out=[];
+  for(const e of entries){
+    if(/grab|throw|dodge|roll|misc/i.test(e.cat||''))continue;
+    const slot=e.name.replace(/\([^)]*\)/g,'').trim(),m=moveOf(slot)||moveLoose(slot);
+    if(!m||!SLOTS.includes(m.g)||seen.has(m.g))continue;
+    const u=e.srcs.find(s=>/\.gif$/i.test(s.split(/[?#]/)[0]));if(!u)continue;
+    seen.add(m.g);out.push({t:e.name,u,slot:m.g});if(out.length>=(max||16))break}
+  return out;
+}
+if(typeof module==='object'&&module.exports)module.exports={MOVES,norm,moveOf,moveLoose,parseMoveName,pickUfdMoves};
+/* Pure RGBA image code shared by the game (inlined by build.py), the UFD console builder (stringified into SNIP)
+   and scripts/build-pack.mjs (required from Node). No DOM, no canvas, no closures over outside state:
+   plain function declarations only, so each one still works after String(fn). */
+
+/* GIF decoding. With each(rgba,i,W,H), frames are streamed through one buffer instead of kept (each may return true to stop),
+   so a 1300 px, 80-frame GIF never needs 300 MB of RGBA at once. */
+function decodeGif(u,each){
   let p=0;const rd=()=>u[p++],rd16=()=>{const v=u[p]|(u[p+1]<<8);p+=2;return v};
   if(u.length<13||u[0]!==71||u[1]!==73||u[2]!==70)throw new Error('Not a GIF');
   p=6;const W=rd16(),H=rd16(),f=rd();p+=2;
   let gct=null;if(f&128){const n=3*(1<<((f&7)+1));gct=u.subarray(p,p+n);p+=n}
-  const frames=[];let cv=new Uint8ClampedArray(W*H*4),g={disp:0,trans:-1};
+  const frames=[];let cv=new Uint8ClampedArray(W*H*4),g={disp:0,trans:-1},n=0;
   while(p<u.length){
     const b=rd();
     if(b===0x3B)break;
@@ -268,11 +291,12 @@ function decodeGif(u){
     if(ct)for(let i=0;i<h;i++){const yy=y+(rows?rows[i]:i);if(yy>=H)continue;
       for(let j=0;j<w;j++){const xx=x+j;if(xx>=W)continue;const c=idx[i*w+j];if(c===g.trans||c*3>=ct.length)continue;
         const q=(yy*W+xx)*4;cv[q]=ct[c*3];cv[q+1]=ct[c*3+1];cv[q+2]=ct[c*3+2];cv[q+3]=255}}
-    frames.push({data:cv.slice()});
+    if(each){if(each(cv,n++,W,H))return{W,H,n}}else frames.push({data:cv.slice()});
     if(g.disp===2){for(let i=0;i<h;i++)for(let j=0;j<w;j++){const xx=x+j,yy=y+i;if(xx<W&&yy<H)cv.fill(0,(yy*W+xx)*4,(yy*W+xx)*4+4)}}
     else if(prev)cv=prev;
     g={disp:0,trans:-1};
   }
+  if(each){if(!n)throw new Error('No frames');return{W,H,n}}
   if(!frames.length)throw new Error('No frames');
   return{W,H,frames};
 }
@@ -294,18 +318,14 @@ function lzw(d,mc,n){
   }
   return out;
 }
-async function toFrames(buf){
-  if(buf[0]===71&&buf[1]===73&&buf[2]===70)return shrink(decodeGif(buf));
-  const bm=await createImageBitmap(new Blob([buf])),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
-  const x=c.getContext('2d');x.drawImage(bm,0,0);return shrink({W:c.width,H:c.height,frames:[{data:x.getImageData(0,0,c.width,c.height).data}]});
+/* Nearest-neighbour downscale by an integer step: keeps exact palette colours, which the overlay tests rely on. */
+function sampleRGBA(d,W,H,step){
+  const w=Math.ceil(W/step),h=Math.ceil(H/step),o=new Uint8ClampedArray(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const q=((y*step)*W+x*step)*4,p=(y*w+x)*4;o[p]=d[q];o[p+1]=d[q+1];o[p+2]=d[q+2];o[p+3]=d[q+3]}
+  return{W:w,H:h,data:o};
 }
-function shrink(g){
-  if(g.frames.length>120){const k=Math.ceil(g.frames.length/120);g.frames=g.frames.filter((_,i)=>i%k===0)}
-  const s=560/Math.max(g.W,g.H);if(s>=1)return g;
-  const W=Math.round(g.W*s),H=Math.round(g.H*s),a=document.createElement('canvas'),b=document.createElement('canvas');
-  a.width=g.W;a.height=g.H;b.width=W;b.height=H;const x=a.getContext('2d'),y=b.getContext('2d',{willReadFrequently:true});
-  return{W,H,frames:g.frames.map(f=>{x.putImageData(new ImageData(f.data,g.W,g.H),0,0);y.clearRect(0,0,W,H);y.drawImage(a,0,0,W,H);return{data:y.getImageData(0,0,W,H).data}})};
-}
+
+/* Background and keys */
 function bgColor(d,W,H){
   const cnt=new Map(),add=i=>{const q=i*4;if(d[q+3]<128)return;const k=(d[q]>>4)<<8|(d[q+1]>>4)<<4|(d[q+2]>>4),e=cnt.get(k)||[0,0,0,0];e[0]++;e[1]+=d[q];e[2]+=d[q+1];e[3]+=d[q+2];cnt.set(k,e)};
   for(let x=0;x<W;x++){add(x);add((H-1)*W+x)}for(let y=0;y<H;y++){add(y*W);add(y*W+W-1)}
@@ -318,6 +338,161 @@ function keyMask(d,W,H,keys,tol){
     for(const k of keys){const a=d[q]-k[0],b=d[q+1]-k[1],c=d[q+2]-k[2];if(a*a+b*b+c*c<=t){on=0;break}}m[i]=on}
   return m;
 }
+
+/* Overlays. UFD draws on flat gray: hurtboxes are white at about 30% (gray 64 -> 121 -> 161 -> 189 as capsules stack),
+   and hitbox, grab, counter and reflect bubbles are a pure colour at 50% (red over gray is 159,32,32; red over a hurtbox
+   is 188,61,61; two reds are 207,16,16). The fighter seen through a bubble is brighter and textured, so it fails these tests. */
+function overlayLevels(bg){
+  const b=bg?(bg[0]+bg[1]+bg[2])/3:64,L=[b];for(let k=0;k<3;k++)L.push(L[k]+(255-L[k])*.3);
+  return L;
+}
+// A translucent coloured bubble over plain gray? UFD's bubble colours (red 254,0,0, magenta 254,0,254, purple 254,128,254,
+// salmon 254,84,84, pink 254,170,170, teal 128,254,254...) use only the levels below, with one channel at full.
+// One layer over the background or over one hurtbox, or two layers over the background. (Deeper stacks are skipped:
+// flat-shaded fighters such as Steve would match them.)
+// Returns 1 for a bubble over the background, 2 for a bubble over a hurtbox, 0 otherwise.
+function bubbleColor(r,g,b,L){
+  const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b);
+  if(mx-mn<26)return 0;
+  for(const[u,t,z]of[[L[0],.5,1],[L[0],.25,1],[L[1],.5,2]]){const k=1-t;if(palColor((r-u*t)/k,(g-u*t)/k,(b-u*t)/k))return z}
+  return 0;
+}
+// One of UFD's bubble colours: every channel at a palette level (0, 84, 128, 170, 254, give or take 7), one at full, not
+// white; or the dark purple of grab boxes (128, 0, 128), which command grabs such as Falcon Dive show.
+function palColor(r,g,b){
+  const lv=v=>v>=-7&&(v<=7||Math.abs(v-84)<=7||Math.abs(v-128)<=7||Math.abs(v-170)<=7||(v>=246&&v<=262));
+  if(Math.abs(r-128)<=7&&g>=-7&&g<=7&&Math.abs(b-128)<=7)return true;
+  return Math.max(r,g,b)>=246&&Math.min(r,g,b)<200&&lv(r)&&lv(g)&&lv(b);
+}
+function hurtGray(r,g,b,L,e){
+  const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b);if(mx-mn>5)return false;
+  const v=(r+g+b)/3;e=e||4.5;for(let i=1;i<L.length;i++)if(Math.abs(v-L[i])<=e)return true;return false;
+}
+// The hurtbox grays actually present: the single-capsule level is the sharpest peak of neutral pixels within 6 of the
+// expected 121 (dithered GIFs sit a little off it); stacked capsules follow from it. A tight match around the real level
+// keeps dark clothes out. Only the first level is learned: flat steel such as Cloud's sword would win a search near 161.
+function hurtLevels(A,n,L){
+  const h=new Float64Array(256);
+  for(let i=0,q=0;i<n;i++,q+=4){const r=A[q],g=A[q+1],b=A[q+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(mx-mn<=4)h[Math.round((r+g+b)/3)]++}
+  let best=-1,l1=L[1];
+  for(let v=Math.round(L[1])-6;v<=Math.round(L[1])+6;v++){const s=h[v-1]*.5+h[v]+h[v+1]*.5;if(s>best){best=s;l1=v}}
+  if(best<40)l1=L[1];
+  const out=[L[0],l1];for(let k=2;k<L.length;k++)out.push(out[k-1]+(255-out[k-1])*.3);
+  return out;
+}
+// 3x3 box average of an RGBA image (alpha copied)
+function box3(d,W,H){
+  const o=new Uint8ClampedArray(d.length);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let r=0,g=0,b=0,k=0;
+    for(let yy=y>0?y-1:0;yy<=(y<H-1?y+1:y);yy++)for(let xx=x>0?x-1:0;xx<=(x<W-1?x+1:x);xx++){const q=(yy*W+xx)*4;r+=d[q];g+=d[q+1];b+=d[q+2];k++}
+    const p=(y*W+x)*4;o[p]=Math.round(r/k);o[p+1]=Math.round(g/k);o[p+2]=Math.round(b/k);o[p+3]=d[p+3]}
+  return o;
+}
+/* Per-pixel class: 0 background or keyed out, 1 fighter, 2 hurtbox, 3 bubble.
+   Background (keys[0]) uses hysteresis: within 6 it is background; between 6 and tol it is kept only when it connects to
+   fighter pixels, so dark clothes (Joker's coat, Cloud's trousers) survive while faint rings and the dithered haze that
+   some GIFs leave around capsules don't. Extra keys picked by hand remove everything within tol.
+   Overlay tests read a 3x3-averaged copy, which evens out the dithering some GIFs have without flattening real texture.
+   Overlays over plain gray are flat, so a pixel only counts as overlay when all 8 pixels R away share its colour
+   (a seed); seeds then flood into neighbours of the same kind and colour, which takes in bubble edges and the narrow
+   strips of capsule beside a limb. Textured fighter pixels that happen to match a colour test stay fighter.
+   Two checks then catch flat-shaded fighters (Steve's shirt matches teal over a hurtbox):
+   - a bubble over a hurtbox only counts when it joins a bubble over the background, as real bubbles spill out;
+   - an overlay only counts when it comes within 3 px of the background. One lying wholly on the fighter can't change
+     the silhouette, so it is left as fighter rather than punching a hole. */
+function classify(d,W,H,keys,tol,L,R){
+  R=R||4;const n=W*H,c=new Uint8Array(n),ov=new Uint8Array(n),t=tol*tol,lo=Math.min(tol,6),t0=lo*lo,weak=new Uint8Array(n),k0=keys[0];
+  const st=new Int32Array(n);let top=0;const A=box3(d,W,H),HL=hurtLevels(A,n,L);
+  for(let i=0,q=0;i<n;i++,q+=4){
+    if(d[q+3]<128)continue;let on=1;
+    for(let j=1;j<keys.length;j++){const k=keys[j],a=d[q]-k[0],b=d[q+1]-k[1],e=d[q+2]-k[2];if(a*a+b*b+e*e<=t){on=0;break}}
+    if(!on)continue;
+    if(k0){const a=d[q]-k0[0],b=d[q+1]-k0[1],e=d[q+2]-k0[2],dd=a*a+b*b+e*e;if(dd<=t0)continue;if(dd<=t)weak[i]=1}
+    c[i]=1;const r=A[q],g=A[q+1],b=A[q+2];
+    if(!weak[i])ov[i]=hurtGray(r,g,b,HL,3)?2:[0,3,4][bubbleColor(r,g,b,L)]}  // 2 hurtbox, 3 bubble over gray, 4 bubble over hurtbox
+  const near=(p,q,e)=>Math.abs(A[p]-A[q])<=e&&Math.abs(A[p+1]-A[q+1])<=e&&Math.abs(A[p+2]-A[q+2])<=e;
+  const done=new Uint8Array(n);
+  const flat=(x,y,r)=>{r=r||R;if(x<r||y<r||x>=W-r||y>=H-r)return false;const q=(y*W+x)*4;
+    for(let dy=-r;dy<=r;dy+=r)for(let dx=-r;dx<=r;dx+=r)if((dx||dy)&&!near(((y+dy)*W+x+dx)*4,q,3))return false;return true};
+  for(let y=R;y<H-R;y++)for(let x=R;x<W-R;x++){const i=y*W+x;if(ov[i]&&flat(x,y)){c[i]=ov[i];done[i]=1;st[top++]=i}}
+  for(let h=0;h<top;h++){const i=st[h],x=i%W,y=(i-x)/W;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const j=yy*W+xx;
+      if(done[j]||ov[j]!==ov[i]||!near(j*4,i*4,4))continue;done[j]=1;c[j]=ov[j];st[top++]=j}}
+  const lab=new Int32Array(n);let nl=0;const keep=[0],sub=[0];
+  const grow=(s0,pass,mark)=>{let t=0;st[t++]=s0;lab[s0]=mark;let hit=0;
+    for(let h=0;h<t;h++){const i=st[h],x=i%W,y=(i-x)/W;if(pass(i,true))hit=1;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const j=yy*W+xx;
+        if(lab[j]!==0||!pass(j,false))continue;lab[j]=mark;st[t++]=j}}
+    return hit};
+  // bubbles over hurtboxes must join bubbles over gray
+  for(let i=0;i<n;i++)if(c[i]===4&&!lab[i]){nl++;sub.push(grow(i,(j,chk)=>chk?c[j]===3:c[j]===3||c[j]===4,nl))}
+  for(let i=0;i<n;i++)if(c[i]===4)c[i]=sub[lab[i]]?3:1;
+  // overlays must reach the background (faint pixels count as background here)
+  lab.fill(0);nl=0;const bgm=new Uint8Array(n);for(let i=0;i<n;i++)bgm[i]=!c[i]||(weak[i]&&c[i]===1)?1:0;
+  const D=distTo(bgm,W,H,1);
+  for(let i=0;i<n;i++)if((c[i]===2||c[i]===3)&&!lab[i]){nl++;keep.push(grow(i,(j,chk)=>chk?D[j]<=3:c[j]===2||c[j]===3,nl))}
+  for(let i=0;i<n;i++)if((c[i]===2||c[i]===3)&&!keep[lab[i]])c[i]=1;
+  // Overlapping bubbles: each adds a 50% layer, so where they overlap the colour is one more palette colour over the
+  // colour beside it (Link's spin attack stacks three). A flat patch near a kept bubble is bubble too when its colour is
+  // a palette colour at 50% over a bubble colour within reach of it: a kept bubble, or a sliver of plain bubble too
+  // narrow to have passed the flatness test. Rounds take in deeper stacks. The test is against colours actually beside
+  // the patch, and a patch must be nearly one exact colour (its two commonest colours cover 60% of it), as overlays over
+  // plain gray are; the fighter seen through a bubble shades smoothly over many colours and doesn't pass.
+  // Slivers of plain bubble between a kept bubble and the background (too narrow for the flatness test, too wide for
+  // the opening later) go too: flat at radius 1, a bubble colour, and touching the background.
+  const reach=2*R+4,dist=new Uint8Array(n),mk=new Int32Array(n),q2=new Int32Array(n);let stamp=0;
+  const nb=(i,f)=>{const x=i%W,y=(i-x)/W;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if((dx||dy)&&xx>=0&&yy>=0&&xx<W&&yy<H)f(yy*W+xx)}};
+  const inner3=i=>{const x=i%W,y=(i-x)/W;if(x<1||y<1||x>=W-1||y>=H-1)return false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(c[i+dy*W+dx]!==3)return false;return true};
+  for(let round=0;round<4;round++){
+    // pixels within reach of a kept bubble
+    stamp++;let t=0;for(let i=0;i<n;i++)if(c[i]===3){mk[i]=stamp;dist[i]=0;q2[t++]=i}
+    for(let h=0;h<t;h++){const i=q2[h];if(dist[i]<reach)nb(i,j=>{if(mk[j]!==stamp){mk[j]=stamp;dist[j]=dist[i]+1;q2[t++]=j}})}
+    const near3=stamp,regs=[];
+    // flat patches of fighter pixels there
+    const seen=++stamp;
+    for(let i=0;i<n;i++){
+      if(c[i]!==1||weak[i]||mk[i]!==near3)continue;const x=i%W,y=(i-x)/W,q=i*4;
+      const sl=bubbleColor(A[q],A[q+1],A[q+2],L)===1&&flat(x,y,1);if(!sl&&!flat(x,y))continue;
+      const reg=[i];mk[i]=seen;
+      for(let h=0;h<reg.length;h++)nb(reg[h],j=>{if(mk[j]!==seen&&c[j]===1&&!weak[j]&&near(j*4,q,5)){mk[j]=seen;reg.push(j)}});
+      regs.push([q,reg,sl])}
+    let added=0;
+    for(const[,reg,sl]of regs){
+      const hist=new Map();for(const p of reg){const z=p*4,k=d[z]<<16|d[z+1]<<8|d[z+2];hist.set(k,(hist.get(k)||0)+1)}
+      const hc=[...hist].sort((a,b)=>b[1]-a[1]);if((hc[0][1]+(hc[1]?hc[1][1]:0))<reg.length*.6)continue;
+      const P=hc[0][0],pr=P>>16,pg=P>>8&255,pb=P&255;
+      if(sl&&reg.some(p=>D[p]<=3)){for(const p of reg)c[p]=3;added++;continue}
+      // bubble colours within reach of the patch
+      const me=++stamp,us=new Set();let k=0;for(const p of reg){mk[p]=me;dist[p]=0;q2[k++]=p}
+      for(let h=0;h<k&&us.size<64;h++){const i=q2[h];if(dist[i]>=reach)continue;
+        nb(i,j=>{if(mk[j]===me)return;mk[j]=me;dist[j]=dist[i]+1;q2[k++]=j;const z=j*4;
+          if(c[j]===3){if(inner3(j))us.add(A[z]<<16|A[z+1]<<8|A[z+2])}
+          else if(c[j]===1&&bubbleColor(d[z],d[z+1],d[z+2],L)===1&&!flat(j%W,(j-j%W)/W))us.add(d[z]<<16|d[z+1]<<8|d[z+2])})}
+      let ok=false;
+      for(const u of us){const r=u>>16,g=u>>8&255,b=u&255;if(Math.abs(r-pr)<=6&&Math.abs(g-pg)<=6&&Math.abs(b-pb)<=6)continue;
+        if(palColor(2*pr-r,2*pg-g,2*pb-b)){ok=true;break}}
+      if(ok){for(const p of reg)c[p]=3;added++}}
+    if(!added)break}
+  // faint pixels stay only when joined to fighter pixels
+  top=0;for(let i=0;i<n;i++)if(c[i]===1&&!weak[i])st[top++]=i;
+  for(let h=0;h<top;h++){const i=st[h],x=i%W;
+    for(const j of[x>0?i-1:-1,x<W-1?i+1:-1,i-W,i+W])if(j>=0&&j<n&&weak[j]&&c[j]===1){weak[j]=0;st[top++]=j}}
+  for(let i=0;i<n;i++)if(weak[i]&&c[i]===1)c[i]=0;
+  return c;
+}
+
+/* Binary morphology on 0/1 masks, using a chamfer distance transform so the structuring element is a disc of any radius. */
+function distTo(m,W,H,v){
+  const D=new Float32Array(W*H),INF=1e9,a=1,b=Math.SQRT2;
+  for(let i=0;i<W*H;i++)D[i]=m[i]===v?0:INF;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;let d=D[i];if(!d)continue;
+    if(x>0&&D[i-1]+a<d)d=D[i-1]+a;if(y>0){if(D[i-W]+a<d)d=D[i-W]+a;if(x>0&&D[i-W-1]+b<d)d=D[i-W-1]+b;if(x<W-1&&D[i-W+1]+b<d)d=D[i-W+1]+b}D[i]=d}
+  for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;let d=D[i];if(!d)continue;
+    if(x<W-1&&D[i+1]+a<d)d=D[i+1]+a;if(y<H-1){if(D[i+W]+a<d)d=D[i+W]+a;if(x<W-1&&D[i+W+1]+b<d)d=D[i+W+1]+b;if(x>0&&D[i+W-1]+b<d)d=D[i+W-1]+b}D[i]=d}
+  return D;
+}
+function erode(m,W,H,r){const D=distTo(m,W,H,0),o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=m[i]&&D[i]>r?1:0;return o}
+function dilate(m,W,H,r){const D=distTo(m,W,H,1),o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=D[i]<=r?1:0;return o}
 function comps(m,W,H,v){
   const lab=new Int32Array(W*H),st=new Int32Array(W*H),sz=[0],edge=[0];let n=0;
   for(let s=0;s<W*H;s++){if(m[s]!==v||lab[s])continue;n++;let top=0,c=0,e=0;st[top++]=s;lab[s]=n;
@@ -329,55 +504,258 @@ function comps(m,W,H,v){
     sz.push(c);edge.push(e)}
   return{lab,sz,edge};
 }
-function clean(m,W,H){
-  const a=comps(m,W,H,1);let big=0,area=0;for(const s of a.sz)if(s>big)big=s;const min=Math.max(10,big*.12);
-  for(let i=0;i<W*H;i++)if(m[i]){if(a.sz[a.lab[i]]<min)m[i]=0;else area++}
-  const h=comps(m,W,H,0);for(let i=0;i<W*H;i++)if(!m[i]&&!h.edge[h.lab[i]]&&h.sz[h.lab[i]]<area*.015)m[i]=1;
+// Drop specks (under 12% of the biggest piece) and small pieces far from it, then fill enclosed holes smaller than
+// holeFrac of the shape.
+function clean(m,W,H,holeFrac){
+  const a=comps(m,W,H,1);let big=0,bi=0,area=0;a.sz.forEach((s,k)=>{if(s>big){big=s;bi=k}});const min=Math.max(10,big*.12);
+  // pieces well away from the main body go too, unless they are big: a projectile across the screen (Fox's blaster
+  // shot) would otherwise stretch the crop and shrink the fighter to a speck
+  const bx=a.sz.map(()=>[W,H,-1,-1]);
+  for(let i=0;i<W*H;i++)if(m[i]){const b=bx[a.lab[i]],x=i%W,y=(i-x)/W;if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}
+  const B=bx[bi],g=.35*Math.max(B[2]-B[0],B[3]-B[1]),far=b=>b[2]<B[0]-g||b[0]>B[2]+g||b[3]<B[1]-g||b[1]>B[3]+g;
+  for(let i=0;i<W*H;i++)if(m[i]){const k=a.lab[i];if(a.sz[k]<min||(a.sz[k]<big*.5&&far(bx[k])))m[i]=0;else area++}
+  const h=comps(m,W,H,0),lim=area*(holeFrac==null?.015:holeFrac);for(let i=0;i<W*H;i++)if(!m[i]&&!h.edge[h.lab[i]]&&h.sz[h.lab[i]]<lim)m[i]=1;
   return m;
 }
 function bbox(on,W,H){let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(on(y*W+x)){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return x1<0?null:{x0,y0,x1,y1}}
-function hitScore(d){let n=0;for(let q=0;q<d.length;q+=4){const r=d[q],g=d[q+1],b=d[q+2],mx=Math.max(r,g,b);if((mx>150&&mx-Math.min(r,g,b)>110)||(r>g+40&&b>g+40))n++}return n}
-function pickFrame(g,keys,tol){
-  const F=g.frames,n=F.length;if(n===1)return 0;
-  const s=F.map(f=>hitScore(f.data)),srt=[...s].sort((a,b)=>a-b),lim=srt[Math.floor(n*.25)]*2.5+g.W*g.H*.01,hit=s.map(v=>v>lim),first=hit.indexOf(true);
-  if(first>=0){let e=first;while(e<n&&hit[e])e++;if(first>0&&e-first>Math.max(8,n*.3))return first-1;if(e<n)return e;if(first>0)return first-1}
-  let best=0,score=-1;const step=Math.max(1,Math.floor(n/40));
-  for(let i=0;i<n;i+=step){if(hit[i])continue;const m=keyMask(F[i].data,g.W,g.H,keys,tol),b=bbox(j=>m[j],g.W,g.H);if(b){const a=(b.x1-b.x0+1)*(b.y1-b.y0+1);if(a>score){score=a;best=i}}}
-  return best;
+
+/* The fighter mask for one full-resolution frame:
+   1. classify pixels; overlay pixels (hurtbox gray, bubble colours) and background are off
+   2. open (radius ~2 px) and drop the thin pieces it removes when they sit on or beside an overlay: crosshairs, bubble rims
+   3. close and fill small holes to repair the body where overlays covered it, then drop specks */
+function fighterMask(d,W,H,keys,tol,L){
+  const s=Math.max(1,Math.max(W,H)/700),c=classify(d,W,H,keys,tol,L,Math.max(2,Math.round(2*s))),m=new Uint8Array(W*H),ov=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++){m[i]=c[i]===1?1:0;ov[i]=c[i]>=2?1:0}
+  const r=Math.round(2*s),op=dilate(erode(m,W,H,r),W,H,r),near=dilate(ov,W,H,Math.round(3*s)),thin=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++)thin[i]=m[i]&&!op[i]?1:0;
+  const t=comps(thin,W,H,1),kill=new Uint8Array(t.sz.length);
+  for(let i=0;i<W*H;i++)if(thin[i]&&near[i])kill[t.lab[i]]=1;
+  for(let i=0;i<W*H;i++)if(thin[i]&&kill[t.lab[i]])m[i]=0;
+  const rc=Math.round(4*s),cl=erode(dilate(m,W,H,rc),W,H,rc);
+  for(let i=0;i<W*H;i++)if(cl[i]&&!m[i]&&c[i]!==0)m[i]=1;  // closing only re-fills pixels covered by overlays, never background
+  return clean(m,W,H,.02);
 }
-function silData(m){const d=new Uint8ClampedArray(m.length*4);for(let i=0;i<m.length;i++)if(m[i]){d[i*4]=11;d[i*4+1]=26;d[i*4+2]=29;d[i*4+3]=255}return d}
-function cropTo(data,W,H,bb,type){
-  const a=document.createElement('canvas');a.width=W;a.height=H;a.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data),W,H),0,0);
-  const pw=bb.x1-bb.x0+1,ph=bb.y1-bb.y0+1,pad=Math.round(Math.max(pw,ph)*.08),w=pw+pad*2,h=ph+pad*2,s=Math.min(1,300/Math.max(w,h)),c=document.createElement('canvas');
-  c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));const x=c.getContext('2d');x.imageSmoothingQuality='high';
-  x.drawImage(a,bb.x0-pad,bb.y0-pad,w,h,0,0,c.width,c.height);return c.toDataURL(type,.86);
+
+/* Shape checks on a finished mask. Returns null when the shadow is usable, or the reason to drop it. */
+function shapeProblem(m,W,H,info){
+  const a=comps(m,W,H,1);let big=0,tot=0,bi=0;for(let k=1;k<a.sz.length;k++){tot+=a.sz[k];if(a.sz[k]>big){big=a.sz[k];bi=k}}
+  if(!tot)return'empty';
+  if(big<tot*.45)return'scattered pieces';
+  // compare with the ellipse that has the same second moments: circles and capsules (leftover bubbles) match it closely
+  let sx=0,sy=0;for(let i=0;i<W*H;i++)if(m[i]){const x=i%W;sx+=x;sy+=(i-x)/W}
+  const mx=sx/tot,my=sy/tot;let xx=0,yy=0,xy=0;
+  for(let i=0;i<W*H;i++)if(m[i]){const x=i%W-mx,y=(i-i%W)/W-my;xx+=x*x;yy+=y*y;xy+=x*y}
+  xx/=tot;yy/=tot;xy/=tot;const tr=xx+yy,dt=Math.sqrt(Math.max(0,(xx-yy)*(xx-yy)/4+xy*xy)),l1=tr/2+dt,l2=Math.max(1e-6,tr/2-dt),th=.5*Math.atan2(2*xy,xx-yy);
+  const A=2*Math.sqrt(l1),B=2*Math.sqrt(l2),ct=Math.cos(th),st=Math.sin(th);let inE=0,both=0;
+  const bb=bbox(i=>m[i],W,H),R=Math.ceil(A)+2;
+  for(let y=Math.max(0,Math.floor(my-R));y<=Math.min(H-1,Math.ceil(my+R));y++)for(let x=Math.max(0,Math.floor(mx-R));x<=Math.min(W-1,Math.ceil(mx+R));x++){
+    const u=(x-mx)*ct+(y-my)*st,v=-(x-mx)*st+(y-my)*ct;if(u*u/(A*A)+v*v/(B*B)<=1){inE++;if(m[y*W+x])both++}}
+  const iou=both/(inE+tot-both);
+  // convex hull area from each row's ends gives solidity; a lone box (Steve's TNT) is near 1
+  const pts=[];for(let y=bb.y0;y<=bb.y1;y++){let l=-1,r=-1;for(let x=bb.x0;x<=bb.x1;x++)if(m[y*W+x]){if(l<0)l=x;r=x}if(l>=0){pts.push([l,y],[r+1,y],[l,y+1],[r+1,y+1])}}
+  pts.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);const cr=(o,p,q)=>(p[0]-o[0])*(q[1]-o[1])-(p[1]-o[1])*(q[0]-o[0]),lo=[],up=[];
+  for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+  for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+  const hull=lo.slice(0,-1).concat(up.slice(0,-1));let ha=0;for(let i=0;i<hull.length;i++){const p=hull[i],q=hull[(i+1)%hull.length];ha+=p[0]*q[1]-q[0]*p[1]}
+  const sol=tot/Math.max(1,Math.abs(ha)/2);
+  if(info)Object.assign(info,{iou,sol,big:big/tot,w:bb.x1-bb.x0+1,h:bb.y1-bb.y0+1});
+  if(iou>=.9)return'mostly a circle or capsule';
+  if(sol>=.96)return'a plain blob or box';
+  return null;
 }
-function makeShadow(g,fi,tol,keys){
-  keys=keys||[bgColor(g.frames[0].data,g.W,g.H)].filter(Boolean);if(fi==null)fi=pickFrame(g,keys,tol);
-  const fr=g.frames[fi].data,m=clean(keyMask(fr,g.W,g.H,keys,tol),g.W,g.H),bb=bbox(i=>m[i],g.W,g.H);if(!bb)return null;
-  const cc=comps(m,g.W,g.H,1);let big=0,tot=0;for(const v of cc.sz){tot+=v;if(v>big)big=v}if(big<tot*.45)return null;
-  return{fi,keys,mask:m,bb,sil:cropTo(silData(m),g.W,g.H,bb,'image/png'),rev:cropTo(fr,g.W,g.H,bb,'image/webp')};
+
+/* Frame picking, on a downscaled copy. A frame has a hitbox when it shows enough bubble pixels (a bubble lying wholly
+   on the fighter doesn't change the silhouette, so it doesn't count). Take the first clean frame after the first run of
+   hitbox frames: the move's follow-through. When the run is long, use the clean frame before it instead if the bubbles
+   fly away from the fighter (projectiles) or that pose is more spread out. Frames where the fighter touches the GIF's
+   edge are skipped, so shadows aren't cut off. */
+function frameStat(d,W,H,keys,tol,L){
+  const c=classify(d,W,H,keys,tol,L,2);let hit=0,fig=0,edge=0,x0=W,y0=H,x1=-1,y1=-1,hx=0,hy=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=c[y*W+x];
+    if(v===3){hit++;hx+=x;hy+=y}
+    else if(v===1){fig++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(!x||!y||x===W-1||y===H-1)edge++}}
+  return{hit,fig,edge,area:x1<0?0:(x1-x0+1)*(y1-y0+1),box:x1<0?null:[x0,y0,x1,y1],hc:hit?[hx/hit,hy/hit]:null};
+}
+function pickFrames(st,W,H){
+  const n=st.length;if(n===1)return[0];
+  const lim=Math.max(4,W*H*.0015),hit=st.map(s=>s.hit>lim),first=hit.indexOf(true),ok=i=>i>=0&&i<n&&!hit[i]&&st[i].fig>0&&!st[i].edge,out=[];
+  if(first>=0){let e=first;while(e<n&&hit[e])e++;
+    let a=-1,b=-1;for(let k=0;k<8;k++){if(a<0&&ok(e+k))a=e+k;if(b<0&&ok(first-1-k))b=first-1-k}
+    if(a>=0&&b>=0&&e-first>Math.max(8,n*.3)){let away=0;
+      for(let i=first;i<e;i++){const s=st[i],x=s.box,c=s.hc;if(!x||!c)continue;const mw=(x[2]-x[0])*.25,mh=(x[3]-x[1])*.25;
+        if(c[0]<x[0]-mw||c[0]>x[2]+mw||c[1]<x[1]-mh||c[1]>x[3]+mh)away++}
+      if(away>=(e-first)/2||st[b].area>st[a].area*1.15){const t=a;a=b;b=t}}
+    for(const i of[a,b])if(i>=0)out.push(i)}
+  // then the remaining clean frames, most spread-out pose first; only when no frame is clean, the least covered ones
+  const rest=[...st.keys()].filter(i=>!out.includes(i)),clean=rest.filter(ok);
+  out.push(...clean.sort((x,y)=>st[y].area-st[x].area));
+  if(!out.length)out.push(...rest.sort((x,y)=>(st[y].fig-st[y].hit*4)-(st[x].fig-st[x].hit*4)));
+  return out;
+}
+function pickFrame(st,W,H){return pickFrames(st,W,H)[0]}
+
+/* Output: crop with 8% padding, scale so the long side is SIZE px, and draw the mask as a smooth, solid silhouette.
+   The mask is blurred slightly and re-thresholded at 4x4 subsamples per output pixel: stair-steps become smooth curves,
+   the inside stays fully opaque, and only the outermost edge pixels get partial alpha. */
+function shadowBox(bb,W,H,size){
+  const pw=bb.x1-bb.x0+1,ph=bb.y1-bb.y0+1,pad=Math.round(Math.max(pw,ph)*.08),w=pw+pad*2,h=ph+pad*2,s=size/Math.max(w,h);
+  return{x:bb.x0-pad,y:bb.y0-pad,w,h,s,ow:Math.max(1,Math.round(w*s)),oh:Math.max(1,Math.round(h*s))};
+}
+function blurMask(m,W,H,box,sig){
+  // gaussian-blurred float copy of the crop (plus a margin), so sampling outside the frame reads 0
+  const M=Math.ceil(sig*3)+2,w=box.w+2*M,h=box.h+2*M,a=new Float32Array(w*h),b=new Float32Array(w*h),R=Math.ceil(sig*3),k=[];let ks=0;
+  for(let i=-R;i<=R;i++){const v=Math.exp(-i*i/(2*sig*sig));k.push(v);ks+=v}for(let i=0;i<k.length;i++)k[i]/=ks;
+  for(let y=0;y<h;y++){const sy=box.y-M+y;if(sy<0||sy>=H)continue;for(let x=0;x<w;x++){const sx=box.x-M+x;if(sx>=0&&sx<W&&m[sy*W+sx])a[y*w+x]=1}}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let j=-R;j<=R;j++){const xx=x+j;if(xx>=0&&xx<w)s+=a[y*w+xx]*k[j+R]}b[y*w+x]=s}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let j=-R;j<=R;j++){const yy=y+j;if(yy>=0&&yy<h)s+=b[yy*w+x]*k[j+R]}a[y*w+x]=s}
+  return{f:a,w,h,M};
+}
+function silAlpha(m,W,H,box,sig){
+  const B=blurMask(m,W,H,box,sig==null?1:sig),{f,w,h,M}=B,{ow,oh,s}=box,out=new Uint8Array(ow*oh),SS=4,at=(x,y)=>{
+    // bilinear sample of the blurred mask at crop coordinates (x,y)
+    x+=M-.5;y+=M-.5;if(x<0)x=0;if(y<0)y=0;if(x>w-1.001)x=w-1.001;if(y>h-1.001)y=h-1.001;
+    const xi=x|0,yi=y|0,fx=x-xi,fy=y-yi,i=yi*w+xi;
+    return(f[i]*(1-fx)+f[i+1]*fx)*(1-fy)+(f[i+w]*(1-fx)+f[i+w+1]*fx)*fy};
+  for(let oy=0;oy<oh;oy++)for(let ox=0;ox<ow;ox++){
+    const cx=(ox+.5)/s,cy=(oy+.5)/s,v=at(cx,cy);
+    if(v>.9){out[oy*ow+ox]=255;continue}if(v<.1){continue}   // far from the edge: no need to subsample
+    let n=0;for(let j=0;j<SS;j++)for(let i=0;i<SS;i++)if(at((ox+(i+.5)/SS)/s,(oy+(j+.5)/SS)/s)>=.5)n++;
+    out[oy*ow+ox]=Math.round(n*255/(SS*SS))}
+  return out;
+}
+/* Resample a crop of an RGBA frame to ow x oh: bilinear when enlarging, area average when shrinking. Edges clamp. */
+function cropRGBA(d,W,H,box){
+  const{ow,oh,s}=box,o=new Uint8ClampedArray(ow*oh*4),px=(x,y,c)=>{x=x<0?0:x>=W?W-1:x;y=y<0?0:y>=H?H-1:y;return d[(y*W+x)*4+c]};
+  if(s>=1){for(let oy=0;oy<oh;oy++)for(let ox=0;ox<ow;ox++){
+    const x=box.x+(ox+.5)/s-.5,y=box.y+(oy+.5)/s-.5,xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,p=(oy*ow+ox)*4;
+    for(let c=0;c<4;c++)o[p+c]=Math.round((px(xi,yi,c)*(1-fx)+px(xi+1,yi,c)*fx)*(1-fy)+(px(xi,yi+1,c)*(1-fx)+px(xi+1,yi+1,c)*fx)*fy)}
+   return o}
+  const k=1/s;for(let oy=0;oy<oh;oy++)for(let ox=0;ox<ow;ox++){
+    const x0=box.x+ox*k,x1=x0+k,y0=box.y+oy*k,y1=y0+k,acc=[0,0,0,0];let wt=0;
+    for(let y=Math.floor(y0);y<Math.ceil(y1);y++){const wy=Math.min(y+1,y1)-Math.max(y,y0);
+      for(let x=Math.floor(x0);x<Math.ceil(x1);x++){const wx=Math.min(x+1,x1)-Math.max(x,x0),ww=wx*wy;wt+=ww;for(let c=0;c<4;c++)acc[c]+=px(x,y,c)*ww}}
+    const p=(oy*ow+ox)*4;for(let c=0;c<4;c++)o[p+c]=Math.round(acc[c]/wt)}
+  return o;
+}
+
+/* The whole pipeline for one GIF (or still image). forFrames(fn) calls fn(rgba,i,W,H) for each frame and stops when fn
+   returns true: decodeGif for GIFs, a single call for stills.
+   scanFrames reads every frame once, scoring a downscaled copy of each (each(rgba,i,W,H) also sees the full frames,
+   which the shadow maker uses for its previews). makeShadowData then decodes the chosen frame at full resolution and
+   returns {fi,n,W,H,mask,box,alpha,rgba}, or {drop:reason}. o: {tol, keys, fi, force, size}. */
+function SHADOW_SIZE(){return 720}
+function scanFrames(forFrames,o,each){
+  o=o||{};const tol=o.tol==null?30:o.tol,st=[];let keys=o.keys,L=null,W=0,H=0,step=1;
+  const info=forFrames((d,i,w,h)=>{
+    if(!i){W=w;H=h;keys=keys||[bgColor(d,W,H)].filter(Boolean);L=overlayLevels(keys[0]);step=Math.max(1,Math.ceil(Math.max(W,H)/320))}
+    const sm=sampleRGBA(d,W,H,step);st.push(frameStat(sm.data,sm.W,sm.H,keys,tol,L));if(each)each(d,i,W,H)});
+  return{W,H,n:info.n,keys,L,tol,st,cand:pickFrames(st,Math.ceil(W/step),Math.ceil(H/step))};
+}
+function makeShadowData(forFrames,o){
+  o=o||{};const MIN=140;let sc;
+  if(o.fi==null)sc=scanFrames(forFrames,o);
+  else{let W=0,H=0,keys=o.keys;const info=forFrames((d,i,w,h)=>{W=w;H=h;if(!keys)keys=[bgColor(d,w,h)].filter(Boolean);return true});
+    sc={W,H,keys,L:overlayLevels(keys[0]),tol:o.tol==null?30:o.tol,cand:[o.fi]}}
+  // try the best frames in order (up to 4) and keep the first whose shadow passes the checks
+  const{W,H,keys,L,tol}=sc,cand=sc.cand.slice(0,o.force?1:4),fr={},last=Math.max(...cand);let n=0;
+  forFrames((d,i)=>{n=i+1;if(cand.includes(i))fr[i]=new Uint8ClampedArray(d);return i>=last});
+  if(sc.n)n=sc.n;
+  let first=null;
+  for(const fi of cand){
+    if(!fr[fi])continue;
+    const mask=fighterMask(fr[fi],W,H,keys,tol,L),bb=bbox(i=>mask[i],W,H),r={fi,n,W,H,keys,frame:fr[fi],mask,bb};
+    let why=bb?shapeProblem(mask,W,H):'empty';
+    if(!why&&Math.max(bb.x1-bb.x0,bb.y1-bb.y0)+1<MIN)why=`too small in its GIF (${Math.max(bb.x1-bb.x0,bb.y1-bb.y0)+1} px) for a clear shadow`;
+    if(o.force&&bb)why=null;
+    if(why){if(!first)first={...r,drop:why};continue}
+    const box=shadowBox(bb,W,H,o.size||SHADOW_SIZE());
+    return{...r,box,tried:cand.indexOf(fi),alpha:silAlpha(mask,W,H,box,Math.max(.8,1/box.s)),rgba:cropRGBA(fr[fi],W,H,box)};
+  }
+  return first||{fi:cand[0],n,W,H,drop:'empty'};
+}
+
+/* PNG for a one-colour silhouette: palette entries share the colour and differ only in alpha (tRNS), filter 'Up'.
+   pngRows gives the bytes to deflate; pngWrap wraps the deflated data. Same pixels in Node and in the browser. */
+function SIL_RGB(){return[11,26,29]}
+function pngRows(w,h,alpha){
+  const used=new Uint8Array(256);for(let i=0;i<alpha.length;i++)used[alpha[i]]=1;
+  const lv=[];for(let i=0;i<256;i++)if(used[i])lv.push(i);const map=new Uint8Array(256);lv.forEach((a,i)=>map[a]=i);
+  const raw=new Uint8Array((w+1)*h);
+  for(let y=0;y<h;y++){raw[y*(w+1)]=y?2:0;for(let x=0;x<w;x++){const v=map[alpha[y*w+x]];raw[y*(w+1)+1+x]=y?(v-map[alpha[(y-1)*w+x]])&255:v}}
+  return{lv,raw};
+}
+function pngWrap(w,h,lv,idat,rgb){
+  const crcT=new Int32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;crcT[n]=c}
+  const chunks=[],be=(v,a,o)=>{a[o]=v>>>24;a[o+1]=(v>>>16)&255;a[o+2]=(v>>>8)&255;a[o+3]=v&255};
+  const add=(type,data)=>{const c=new Uint8Array(12+data.length);be(data.length,c,0);for(let i=0;i<4;i++)c[4+i]=type.charCodeAt(i);c.set(data,8);
+    let r=-1;for(let i=4;i<8+data.length;i++)r=crcT[(r^c[i])&255]^(r>>>8);be((r^-1)>>>0,c,8+data.length);chunks.push(c)};
+  const hd=new Uint8Array(13);be(w,hd,0);be(h,hd,4);hd[8]=8;hd[9]=3;add('IHDR',hd);
+  const pl=new Uint8Array(lv.length*3),tr=new Uint8Array(lv.length);lv.forEach((a,i)=>{if(a){pl[i*3]=rgb[0];pl[i*3+1]=rgb[1];pl[i*3+2]=rgb[2]}tr[i]=a});
+  add('PLTE',pl);add('tRNS',tr);add('IDAT',idat);add('IEND',new Uint8Array(0));
+  const out=new Uint8Array(8+chunks.reduce((s,c)=>s+c.length,0));out.set([137,80,78,71,13,10,26,10]);let o=8;for(const c of chunks){out.set(c,o);o+=c.length}
+  return out;
+}
+function silData(m){const d=new Uint8ClampedArray(m.length*4),c=SIL_RGB();for(let i=0;i<m.length;i++)if(m[i]){d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=255}return d}
+
+const SHADOW_LIB={decodeGif,lzw,sampleRGBA,bgColor,keyMask,overlayLevels,bubbleColor,palColor,hurtGray,hurtLevels,box3,classify,distTo,erode,dilate,comps,clean,bbox,fighterMask,shapeProblem,frameStat,pickFrames,pickFrame,shadowBox,blurMask,silAlpha,cropRGBA,SHADOW_SIZE,scanFrames,makeShadowData,pngRows,pngWrap,SIL_RGB,silData};
+if(typeof module==='object'&&module.exports)module.exports=SHADOW_LIB;
+/* Browser side of the image code: reading images, encoding shadows, and the UFD console builder.
+   The pixel work is all in shadow.js; only decoding non-GIF images and encoding PNG/WebP happen here.
+   These are stringified into the console builder (SNIP in page.html) with moves.js and shadow.js, so they must stay
+   plain function declarations that only use each other, the browser, and those files. */
+function isGif(u){return u.length>3&&u[0]===71&&u[1]===73&&u[2]===70}
+// A frame source for makeShadowData/scanFrames: GIFs stream through decodeGif; any other image is a single frame.
+async function frameSource(u){
+  if(isGif(u))return fn=>decodeGif(u,fn);
+  const bm=await createImageBitmap(new Blob([u])),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
+  const x=c.getContext('2d');x.drawImage(bm,0,0);const W=c.width,H=c.height,d=x.getImageData(0,0,W,H).data;
+  return fn=>{fn(d,0,W,H);return{W,H,n:1}};
+}
+function toB64(u){let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+// Silhouette PNG: the same palette PNG the Node builder writes, deflated with CompressionStream (canvas PNG as a fallback).
+async function silURL(alpha,w,h){
+  if(typeof CompressionStream==='function'){
+    const{lv,raw}=pngRows(w,h,alpha),z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+    return'data:image/png;base64,'+toB64(pngWrap(w,h,lv,z,SIL_RGB()))}
+  const c=document.createElement('canvas'),rgb=SIL_RGB(),d=new Uint8ClampedArray(w*h*4);c.width=w;c.height=h;
+  for(let i=0;i<w*h;i++){d[i*4]=rgb[0];d[i*4+1]=rgb[1];d[i*4+2]=rgb[2];d[i*4+3]=alpha[i]}
+  c.getContext('2d').putImageData(new ImageData(d,w,h),0,0);return c.toDataURL('image/png');
+}
+function revURL(rgba,w,h){
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba),w,h),0,0);
+  return c.toDataURL('image/webp',.8);
+}
+// Image bytes -> {sil, rev, fi, ...} data URLs, or {drop: reason}.
+async function makeShadow(u,o){
+  const r=makeShadowData(await frameSource(u),o);if(r.drop)return r;
+  return{...r,sil:await silURL(r.alpha,r.box.ow,r.box.oh),rev:revURL(r.rgba,r.box.ow,r.box.oh)};
+}
+// Read the open UFD character page into the same entries scripts/ufd.mjs parses from its HTML.
+function ufdEntries(){
+  const out=[];let cat='';
+  for(const el of document.querySelectorAll('.movecategory,.movecontainer')){
+    if(el.classList.contains('movecategory')){cat=el.textContent.trim().replace(/\s+/g,' ');continue}
+    const n=el.querySelector('.movename');if(!n)continue;
+    out.push({cat,name:n.textContent.trim().replace(/\s+/g,' '),srcs:[...el.querySelectorAll('img[data-src]')].map(im=>new URL(im.getAttribute('data-src'),location.href).href)})}
+  return out;
 }
 async function ufdPack(dry){
-  const cn=(document.title.split(' - ')[0]||document.querySelector('.charactername')?.textContent||'').trim(),list=[];let cat='';
-  for(const el of document.querySelectorAll('.movecategory,.movecontainer')){
-    if(el.classList.contains('movecategory')){cat=el.textContent;continue}
-    if(/dodge|roll|misc/i.test(cat))continue;
-    const n=el.querySelector('.movename'),im=el.querySelector('img[data-src]');
-    if(n&&im&&/\.gif$/i.test(im.getAttribute('data-src')))list.push({t:n.textContent.trim().replace(/\s+/g,' '),u:new URL(im.getAttribute('data-src'),location.href).href})}
+  const cn=(document.title.split(' - ')[0]||document.querySelector('.charactername')?.textContent||'').trim(),list=pickUfdMoves(ufdEntries(),16);
   if(!list.length){console.log('Shadow Puffer: no moves here. Open a character page on ultimateframedata.com and run this again.');return 0}
-  const moves=[];
+  const moves=[],dropped=[];
   for(const[i,it]of list.entries()){
     console.log(`Shadow Puffer: ${i+1}/${list.length} ${it.t}`);
-    try{const g=await toFrames(new Uint8Array(await(await fetch(it.u)).arrayBuffer())),s=makeShadow(g,null,30);
-      if(s)moves.push({id:'u-'+norm(cn)+'-'+norm(it.t),char:cn,...parseMoveName(it.t),sil:s.sil,rev:s.rev})}
+    try{const s=await makeShadow(new Uint8Array(await(await fetch(it.u)).arrayBuffer()));
+      if(s.drop){dropped.push(it.t);console.log(`Shadow Puffer: left out ${it.t} (${s.drop})`)}
+      else moves.push({id:'u-'+norm(cn)+'-'+norm(it.t),char:cn,...parseMoveName(it.t),sil:s.sil,rev:s.rev})}
     catch(e){console.warn('Shadow Puffer: skipped',it.t,e)}
     await new Promise(r=>setTimeout(r,250))}
   if(dry)return moves;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'shadow-puffer',v:1,moves})],{type:'application/json'}));
   a.download=norm(cn)+'.shadowpack.json';document.body.append(a);a.click();a.remove();
-  console.log(`Shadow Puffer: saved ${moves.length} moves for ${cn}. Drop the file into the game's Move pack tab.`);return moves.length;
+  console.log(`Shadow Puffer: saved ${moves.length} moves for ${cn}${dropped.length?` (left out ${dropped.length}: ${dropped.join(', ')})`:''}. Drop the file into the game's Move pack tab.`);return moves.length;
 }
+const CORE_LIB=[isGif,frameSource,toB64,silURL,revURL,makeShadow,ufdEntries,ufdPack];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=(a,b)=>a+Math.random()*(b-a),any=a=>a[Math.random()*a.length|0];
@@ -424,10 +802,30 @@ function fighter(x,F,P,sil){
  if(F.x==='sword'){ln(fh,mv(fh,P.fa[1],64),5,'#dfe6ee');ln(mv(fh,P.fa[1]+90,9),mv(fh,P.fa[1]-90,9),5,F.ac)}
 }
 function sampleItem(F,P,fi,pi,name){
- const paint=sil=>{const c=document.createElement('canvas');c.width=c.height=420;const x=c.getContext('2d');x.translate(210,230);fighter(x,F,P,sil);return x.getImageData(0,0,420,420).data};
- const s=paint(true),r=paint(false),bb=bbox(i=>s[i*4+3]>0,420,420);
- return{id:`s${fi}${pi}`,char:F.n,move:name,alts:[],sil:cropTo(s,420,420,bb,'image/png'),rev:cropTo(r,420,420,bb,'image/png')}}
-const SAMPLE=[];FIGHTERS.forEach((F,fi)=>POSES.forEach(([name,P],pi)=>SAMPLE.push(sampleItem(F,P,fi,pi,name))));
+ const paint=sil=>{const c=document.createElement('canvas');c.width=c.height=420;const x=c.getContext('2d');x.translate(210,230);fighter(x,F,P,sil);return c};
+ const s=paint(true),r=paint(false),d=s.getContext('2d').getImageData(0,0,420,420).data,bb=bbox(i=>d[i*4+3]>0,420,420);
+ const crop=c=>{const o=document.createElement('canvas'),x0=Math.max(0,bb.x0-12),y0=Math.max(0,bb.y0-12),w=Math.min(420,bb.x1+13)-x0,h=Math.min(420,bb.y1+13)-y0;
+  o.width=w;o.height=h;o.getContext('2d').drawImage(c,x0,y0,w,h,0,0,w,h);return o.toDataURL('image/png')};
+ return{id:`s${fi}${pi}`,char:F.n,move:name,alts:[],sil:crop(s),rev:crop(r)}}
+// Only used when the Smash Ultimate pack can't load (opened as a file, or packs/ not built yet).
+let SAMPLE=null;const samples=()=>SAMPLE||(SAMPLE=FIGHTERS.flatMap((F,fi)=>POSES.map(([name,P],pi)=>sampleItem(F,P,fi,pi,name))));
+
+/* the Smash Ultimate pack, built by scripts/build-pack.mjs into packs/ (gitignored: it holds game footage) */
+const SMASH_URL='packs/smash.shadowpack.json';
+let SMASH=[],smash='loading';
+const builtin=()=>smash==='ok'?SMASH:smash==='loading'?[]:samples();
+const builtinName=()=>smash==='failed'?'sample':'Smash Ultimate';
+async function loadSmash(){
+ let why='';
+ try{const r=await fetch(SMASH_URL);if(!r.ok){why=r.status===404?'missing':'http';throw 0}
+  SMASH=((await r.json()).moves||[]).map(cleanMove).filter(Boolean);if(SMASH.length<4){why='empty';throw 0}smash='ok'}
+ catch(e){smash='failed';why=why||(location.protocol==='file:'?'file':'http')}
+ const n=$('#pvNote');
+ if(smash==='ok'){const cs=[...new Set(SMASH.map(m=>m.char))];n.textContent=`${SMASH.length} shadows from ${cs.length} fighters: ${cs.join(', ')}.`}
+ else{$('#optBuiltin').textContent='Sample fighters';n.classList.add('warn');
+  n.textContent=why==='missing'||why==='empty'?'The Smash Ultimate pack isn\'t built yet, so these are sample fighters. Run node scripts/build-pack.mjs, then reload.'
+   :'The Smash Ultimate shadows didn\'t load, so these are sample fighters. Open the game with Live Server or python3 -m http.server instead of as a file.'}
+ $('#start').disabled=false;updatePackNote();setPreview()}
 
 /* move pack storage: IndexedDB in this browser, with memory as a fallback */
 const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{const r=indexedDB.open('shadow-puffer',1);r.onupgradeneeded=()=>r.result.createObjectStore('moves',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))},
@@ -437,7 +835,7 @@ let mine=[];
 const packMsg=(t,cls)=>{const m=$('#packMsg');m.textContent=t;m.style.color=cls==='no'?'var(--coral)':'var(--ok)'};
 function renderMine(){
  $('#savedTitle').textContent=mine.length?`Your shadows (${mine.length})`:'Your shadows';
- $('#mine').innerHTML=mine.length?[...mine].sort((a,b)=>a.char.localeCompare(b.char)).map(m=>`<figure class="tile"><img src="${esc(m.sil)}" alt="Shadow of ${esc(m.char)}, ${esc(m.move)}" loading="lazy"><figcaption>${esc(m.char)}<br><span>${esc(m.move)}</span></figcaption><button type="button" data-del="${esc(m.id)}" aria-label="Delete ${esc(m.char)}, ${esc(m.move)}">×</button></figure>`).join(''):'<p class="muted">No shadows yet. Build a pack from Ultimate Frame Data, or drop a GIF to make one by hand.</p>';
+ $('#mine').innerHTML=mine.length?[...mine].sort((a,b)=>a.char.localeCompare(b.char)).map(m=>`<figure class="tile"><img src="${esc(m.sil)}" alt="Shadow of ${esc(m.char)}, ${esc(m.move)}" loading="lazy"><figcaption>${esc(m.char)}<br><span>${esc(m.move)}</span></figcaption><button type="button" data-del="${esc(m.id)}" aria-label="Delete ${esc(m.char)}, ${esc(m.move)}">×</button></figure>`).join(''):'<p class="muted" style="grid-column:1/-1">No shadows yet. Build a pack from Ultimate Frame Data, or drop a GIF to make one by hand.</p>';
  updatePackNote()}
 async function addMoves(list){for(const m of list){mine=mine.filter(x=>x.id!==m.id);mine.push(m);try{await DB.put(m)}catch(e){}}renderMine()}
 function cleanMove(m){if(!m||typeof m.char!=='string'||typeof m.move!=='string'||!/^data:image\/(png|webp|jpeg|gif);/.test(m.sil)||!/^data:image\/(png|webp|jpeg|gif);/.test(m.rev))return null;
@@ -447,7 +845,8 @@ let clearArm=0;$('#clearPack').onclick=async e=>{if(!mine.length)return;const b=
  clearArm=0;b.textContent='Delete all';mine=[];try{await DB.clear()}catch(x){}renderMine();packMsg('All shadows deleted.')};
 const copy=async(text,ok)=>{try{await navigator.clipboard.writeText(text);packMsg(ok)}catch(e){packMsg('Copying was blocked here. Open the page on its own and try again.','no')}};
 $('#copyPack').onclick=()=>mine.length?copy(JSON.stringify({app:'shadow-puffer',v:1,moves:mine}),`Copied ${mine.length} shadows. Paste them into a file ending in .json to share them.`):packMsg('Nothing to copy yet.','no');
-const SNIP=`(async()=>{const MOVES=${JSON.stringify(MOVES)};\n${[norm,moveOf,moveLoose,parseMoveName,decodeGif,lzw,toFrames,shrink,bgColor,keyMask,comps,clean,bbox,hitScore,pickFrame,silData,cropTo,makeShadow,ufdPack].map(String).join('\n')}\nawait ufdPack()})()`;
+// The console builder: the same move picking and shadow code as the game and scripts/build-pack.mjs, as one paste.
+const SNIP=`(async()=>{const MOVES=${JSON.stringify(MOVES)};\n${[norm,moveOf,moveLoose,parseMoveName,pickUfdMoves,...Object.values(SHADOW_LIB),...CORE_LIB].map(String).join('\n')}\nawait ufdPack()})()`;
 $('#copySnip').onclick=()=>copy(SNIP,'Builder copied. Paste it into the console on a character page.');
 $('#copyBm').onclick=()=>copy('javascript:'+encodeURIComponent(SNIP),'Bookmarklet copied. Paste it as a new bookmark\'s URL.');
 
@@ -460,9 +859,8 @@ dz.addEventListener('drop',e=>takeFiles([...e.dataTransfer.files]));
 $('#files').onchange=e=>{takeFiles([...e.target.files]);e.target.value=''};
 async function takeFiles(fs){
  for(const f of fs.filter(f=>/\.json$/i.test(f.name)||f.type==='application/json')){
-  try{const j=JSON.parse(await f.text()),ok=(j.moves||[]).map(cleanMove).filter(Boolean);if(!ok.length)throw 0;await addMoves(ok);let sw='';
-  if(S.pack==='sample'&&mine.length>=4){S.pack='mine';$('#optPack').value='mine';saveS();updatePackNote();sw=' The game will now use your move pack.'}
-  packMsg(`Added ${ok.length} shadows from ${f.name}.${sw}`)}
+  try{const j=JSON.parse(await f.text()),ok=(j.moves||[]).map(cleanMove).filter(Boolean);if(!ok.length)throw 0;await addMoves(ok);
+  packMsg(`Added ${ok.length} shadows from ${f.name}. To play with them, pick My move pack or Both under Shadows on the Play tab.`)}
   catch(e){packMsg(`${f.name} isn't a Shadow Puffer pack.`,'no')}}
  queue.push(...fs.filter(f=>/^image\//.test(f.type)||/\.(gif|png|webp|jpe?g)$/i.test(f.name)));if(!ed&&queue.length)nextFile()}
 function parseFile(fn){const k=norm(fn.replace(/\.[a-z0-9]+$/i,''));let best=null;
@@ -470,34 +868,38 @@ function parseFile(fn){const k=norm(fn.replace(/\.[a-z0-9]+$/i,''));let best=nul
  const m=moveOf(best?k.slice(best.a.length):k);return{char:best?best.r.n:'',move:m?m.n:''}}
 async function nextFile(){
  ed=null;$('#editor').hidden=true;const f=queue.shift();if(!f)return;
- try{const g=await toFrames(new Uint8Array(await f.arrayBuffer())),keys=[bgColor(g.frames[0].data,g.W,g.H)].filter(Boolean),tol=+$('#edTol').value,p=parseFile(f.name);
-  ed={...g,keys,tol,fi:pickFrame(g,keys,tol)};
-  $('#edFile').textContent=`${f.name}: ${g.frames.length} frame${g.frames.length===1?'':'s'}${queue.length?`, ${queue.length} more waiting`:''}`;
-  const r=$('#edFrame');r.max=g.frames.length-1;r.value=ed.fi;r.disabled=g.frames.length<2;
+ try{const bytes=new Uint8Array(await f.arrayBuffer()),src=await frameSource(bytes),tol=+$('#edTol').value,sc=scanFrames(src,{tol}),p=parseFile(f.name);
+  // keys[0] is the background (null once un-blanked); colours picked by hand follow it
+  ed={bytes,src,W:sc.W,H:sc.H,n:sc.n,keys:sc.keys.length?sc.keys:[null],tol,fi:sc.cand[0]||0,at:-1,frame:null};
+  $('#edFile').textContent=`${f.name}: ${sc.n} frame${sc.n===1?'':'s'}${queue.length?`, ${queue.length} more waiting`:''}`;
+  const r=$('#edFrame');r.max=sc.n-1;r.value=ed.fi;r.disabled=sc.n<2;
   $('#edChar').value=p.char;$('#edMove').value=p.move;$('#edAlts').value='';$('#editor').hidden=false;drawEd();$('#editor').scrollIntoView({behavior:'smooth',block:'start'})}
  catch(e){packMsg(`Couldn't read ${f.name}.`,'no');nextFile()}}
 let edRaf=0;const drawSoon=()=>{cancelAnimationFrame(edRaf);edRaf=requestAnimationFrame(drawEd)};
-function drawEd(){if(!ed)return;frameN();const{W,H}=ed,fr=ed.frames[ed.fi].data,a=$('#cvFrame'),b=$('#cvSil');a.width=b.width=W;a.height=b.height=H;
- a.getContext('2d').putImageData(new ImageData(fr,W,H),0,0);ed.mask=clean(keyMask(fr,W,H,ed.keys,ed.tol),W,H);
- b.getContext('2d').putImageData(new ImageData(silData(ed.mask),W,H),0,0);
- $('#edKeys').innerHTML='<span class="muted">Blanked out:</span>'+(ed.keys.length?ed.keys.map((k,i)=>`<button type="button" data-k="${i}" aria-label="Stop blanking this colour"><i style="background:rgb(${k.map(Number).join(',')})"></i>×</button>`).join(''):'<span class="muted">nothing yet</span>')}
+function edFrame(){if(ed.at!==ed.fi){ed.src((d,i)=>{if(i===ed.fi){ed.frame=new Uint8ClampedArray(d);return true}});ed.at=ed.fi}return ed.frame}
+function drawEd(){if(!ed)return;frameN();const{W,H}=ed,fr=edFrame(),a=$('#cvFrame'),b=$('#cvSil');a.width=b.width=W;a.height=b.height=H;
+ a.getContext('2d').putImageData(new ImageData(fr,W,H),0,0);
+ const m=fighterMask(fr,W,H,ed.keys,ed.tol,overlayLevels(ed.keys[0]));
+ b.getContext('2d').putImageData(new ImageData(silData(m),W,H),0,0);
+ $('#edKeys').innerHTML='<span class="muted">Blanked out:</span>'+(ed.keys.some(Boolean)?ed.keys.map((k,i)=>k?`<button type="button" data-k="${i}" aria-label="Stop blanking ${i?'this colour':'the background'}"><i style="background:rgb(${k.map(Number).join(',')})"></i>${i?'':'background '}×</button>`:'').join(''):'<span class="muted">nothing yet</span>')}
 $('#edFrame').oninput=e=>{if(ed){ed.fi=+e.target.value;drawSoon()}};
-const frameN=()=>{$('#edFrameN').textContent=ed?`${ed.fi+1} of ${ed.frames.length}`:''};
+const frameN=()=>{$('#edFrameN').textContent=ed?`${ed.fi+1} of ${ed.n}`:''};
 $('#edTol').oninput=e=>{if(ed){ed.tol=+e.target.value;drawSoon()}};
-$('#edKeys').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&ed){ed.keys.splice(+b.dataset.k,1);drawEd()}};
-$('#cvFrame').onclick=e=>{if(!ed)return;const r=e.currentTarget.getBoundingClientRect(),x=Math.min(ed.W-1,Math.floor((e.clientX-r.left)/r.width*ed.W)),y=Math.min(ed.H-1,Math.floor((e.clientY-r.top)/r.height*ed.H)),q=(y*ed.W+x)*4,d=ed.frames[ed.fi].data;
+$('#edKeys').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&ed){const i=+b.dataset.k;if(i)ed.keys.splice(i,1);else ed.keys[0]=null;drawEd()}};
+$('#cvFrame').onclick=e=>{if(!ed)return;const r=e.currentTarget.getBoundingClientRect(),x=Math.min(ed.W-1,Math.floor((e.clientX-r.left)/r.width*ed.W)),y=Math.min(ed.H-1,Math.floor((e.clientY-r.top)/r.height*ed.H)),q=(y*ed.W+x)*4,d=edFrame();
  if(d[q+3]>=128){ed.keys.push([d[q],d[q+1],d[q+2]]);drawEd()}};
 $('#edSkip').onclick=()=>nextFile();
 $('#edSave').onclick=async()=>{if(!ed)return;const c=$('#edChar').value.trim(),m=$('#edMove').value.trim();
  if(!c||!m)return packMsg('Add the character and the move before saving.','no');
- const bb=bbox(i=>ed.mask[i],ed.W,ed.H);if(!bb)return packMsg('The shadow is empty. Lower the tolerance or un-blank a colour.','no');
- const mo=moveOf(m),it={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),char:nameOf(c),move:mo?mo.n:m,alts:$('#edAlts').value.split(',').map(s=>s.trim()).filter(Boolean),
-  sil:cropTo(silData(ed.mask),ed.W,ed.H,bb,'image/png'),rev:cropTo(ed.frames[ed.fi].data,ed.W,ed.H,bb,'image/webp')};
+ const s=await makeShadow(ed.bytes,{fi:ed.fi,keys:ed.keys,tol:ed.tol,force:true});
+ if(s.drop)return packMsg('The shadow is empty. Lower the tolerance or un-blank a colour.','no');
+ const mo=moveOf(m),it={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),char:nameOf(c),move:mo?mo.n:m,alts:$('#edAlts').value.split(',').map(s=>s.trim()).filter(Boolean),sil:s.sil,rev:s.rev};
  await addMoves([it]);packMsg(`Saved ${it.char}, ${it.move}.`);nextFile()};
 
 /* setup */
 const BOTN=['Bot Pip','Bot Moss','Bot Reef','Bot Fin','Bot Kelp','Bot Ray','Bot Shoal'];
-let S=store.get('sp-setup',null);if(!S||!Array.isArray(S.seats)||S.seats.length<2)S={seats:[{n:'You',bot:0},{n:'Bot Pip',bot:1},{n:'Bot Moss',bot:1}],hearts:'2',fuse:'10,30',bot:'1',pack:'sample'};
+let S=store.get('sp-setup',null);if(!S||!Array.isArray(S.seats)||S.seats.length<2)S={seats:[{n:'You',bot:0},{n:'Bot Pip',bot:1},{n:'Bot Moss',bot:1}],hearts:'2',fuse:'10,30',bot:'1',pack:'smash'};
+if(S.pack==='sample')S.pack='smash';  // saved before the Smash pack became the built-in choice
 const saveS=()=>store.set('sp-setup',S);
 function seatsUI(){$('#seats').innerHTML=S.seats.map((s,i)=>`<div class="seat"><input data-i="${i}" value="${esc(s.n)}" maxlength="16" aria-label="Seat ${i+1} name"><select data-b="${i}" aria-label="Seat ${i+1} type"><option value="0"${s.bot?'':' selected'}>Player</option><option value="1"${s.bot?' selected':''}>Bot</option></select><button type="button" data-x="${i}" aria-label="Remove seat ${i+1}"${S.seats.length<=2?' disabled':''}>×</button></div>`).join('');
  $('#addHuman').disabled=$('#addBot').disabled=S.seats.length>=8}
@@ -505,10 +907,15 @@ $('#seats').oninput=$('#seats').onchange=e=>{const t=e.target;if(t.dataset.i)S.s
 $('#seats').onclick=e=>{const x=e.target.closest('[data-x]');if(x&&S.seats.length>2){S.seats.splice(+x.dataset.x,1);seatsUI();saveS()}};
 $('#addHuman').onclick=()=>{S.seats.push({n:'Player '+(S.seats.filter(s=>!s.bot).length+1),bot:0});seatsUI();saveS()};
 $('#addBot').onclick=()=>{S.seats.push({n:BOTN.find(n=>!S.seats.some(s=>s.n===n))||'Bot',bot:1});seatsUI();saveS()};
-for(const[id,k,d]of[['optHearts','hearts','2'],['optFuse','fuse','10,30'],['optBot','bot','1'],['optPack','pack','sample']]){const el=$('#'+id);el.value=S[k];if(el.value!==String(S[k])){el.value=d;S[k]=d}el.onchange=()=>{S[k]=el.value;saveS();updatePackNote()}}
-const poolFor=p=>p==='mine'?mine:p==='both'?[...SAMPLE,...mine]:SAMPLE;
-function updatePackNote(){const n=mine.length;$('#packNote').textContent=`Your move pack has ${n} shadow${n===1?'':'s'}`+(S.pack!=='sample'&&n<4?'. Add at least 4 in the Move pack tab to play with them.':`, plus ${SAMPLE.length} sample shadows.`)}
-const setPreview=()=>{const it=any(poolFor(S.pack).length>=4?poolFor(S.pack):SAMPLE);$('#pv').src=it.sil};
+for(const[id,k,d]of[['optHearts','hearts','2'],['optFuse','fuse','10,30'],['optBot','bot','1'],['optPack','pack','smash']]){const el=$('#'+id);el.value=S[k];if(el.value!==String(S[k])){el.value=d;S[k]=d}el.onchange=()=>{S[k]=el.value;saveS();updatePackNote()}}
+// 'smash' is the built-in pack (sample fighters if it couldn't load). With Both, a move in both packs comes from the built-in one.
+const poolFor=p=>{if(p==='mine')return mine;if(p!=='both')return builtin();const seen=new Set();return[...builtin(),...mine].filter(m=>!seen.has(m.id)&&seen.add(m.id))};
+function updatePackNote(){
+ const n=mine.length,s=n===1?'':'s',el=$('#packNote');
+ if(S.pack==='mine')el.textContent=n<4?`Your move pack has ${n} shadow${s}. Add at least 4 in the Move pack tab to play with them.`:`Playing with the ${n} shadows in your move pack.`;
+ else if(S.pack==='both'){const b=builtin().length,t=poolFor('both').length;el.textContent=smash==='loading'?'':`Playing with ${t} shadows: ${b} ${builtinName()} ones and ${t-b} more from your move pack.`}
+ else el.textContent=n?`Your move pack has ${n} shadow${s}. Pick My move pack or Both to play with them.`:''}
+const setPreview=()=>{const p=poolFor(S.pack),q=p.length>=4?p:builtin();if(q.length){$('#pv').src=any(q).sil;$('#pv').hidden=false}};
 setInterval(()=>{if(!$('#setup').hidden&&!$('#play').hidden)setPreview()},3600);
 
 /* game */
@@ -517,8 +924,10 @@ let G=null,timer=0,botT=0,beat='';
 const showPlay=v=>{for(const id of['setup','game','over'])$('#'+id).hidden=id!==v;scrollTo({top:0})};
 const nextAlive=i=>{const n=G.pl.length;for(let k=1;k<=n;k++){const j=(i+k)%n;if(G.pl[j].alive)return j}return i};
 $('#start').onclick=()=>{
- const pool=poolFor(S.pack);if(pool.length<4){$('#packNote').textContent='Your move pack needs at least 4 shadows. Pick Sample fighters, or add shadows in the Move pack tab.';return}
- const chars=S.pack==='sample'?FIGHTERS:[...ROSTER,...(S.pack==='both'?FIGHTERS:[]),...pool.filter(i=>!ROSTER.some(r=>r.k[0]===canonChar(i.char))).map(i=>({n:i.char}))];
+ if(smash==='loading')return;const pool=poolFor(S.pack);
+ if(pool.length<4){$('#packNote').textContent=`Your move pack needs at least 4 shadows. Pick ${$('#optBuiltin').textContent}, or add shadows in the Move pack tab.`;return}
+ // character suggestions: the whole Smash roster (so they don't give the answer away), or the sample fighters
+ const fb=smash!=='ok',chars=S.pack==='smash'&&fb?FIGHTERS:[...ROSTER,...(S.pack==='both'&&fb?FIGHTERS:[]),...pool.filter(i=>!ROSTER.some(r=>r.k[0]===canonChar(i.char))).map(i=>({n:i.char}))];
  $('#dlChars').innerHTML=[...new Set(chars.map(c=>c.n))].map(n=>`<option value="${esc(n)}">`).join('');
  G={pl:S.seats.map(s=>({n:s.n.trim()||'Player',bot:+s.bot,h:+S.hearts,m:0,named:0,alive:true})),holder:0,pool,used:new Set(),fuse:S.fuse.split(',').map(Number),phase:'turn',it:null};
  showPlay('game');newRound()};
@@ -574,7 +983,7 @@ let quitArm=0;$('#quit').onclick=e=>{const b=e.currentTarget;if(!quitArm){quitAr
 function view(){const pack=location.hash==='#pack';$('#tabPlay').setAttribute('aria-selected',!pack);$('#tabPack').setAttribute('aria-selected',pack);$('#play').hidden=pack;$('#pack').hidden=!pack}
 $('#tabPlay').onclick=()=>{location.hash='play';view()};$('#tabPack').onclick=()=>{location.hash='pack';view()};
 addEventListener('hashchange',view);
-view();seatsUI();renderMine();setPreview();
+view();seatsUI();renderMine();$('#pv').hidden=true;$('#start').disabled=true;loadSmash();
 DB.all().then(a=>{if(Array.isArray(a)){mine=a;renderMine()}}).catch(()=>{});
 }
 </script>

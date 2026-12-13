@@ -1,3 +1,8 @@
-# Move packs contain frames from Ultimate Frame Data GIFs; keep them out of the repo
+# Packs and downloaded GIFs contain Nintendo game footage (frames from
+# Ultimate Frame Data's hitbox GIFs). Never commit them.
 *.shadowpack.json
+packs/
+fixtures/
+.cache/
 .DS_Store
+node_modules/
