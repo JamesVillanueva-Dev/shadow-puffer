@@ -304,7 +304,8 @@ const builtin=()=>smash==='ok'?SMASH:smash==='loading'?[]:samples();
 const builtinName=()=>smash==='failed'?'sample':'Smash Ultimate';
 async function loadSmash(){
  let why='';
- try{const r=await fetch(SMASH_URL);if(!r.ok){why=r.status===404?'missing':'http';throw 0}
+ // no-cache: always check with the server, so a rebuilt pack shows up on the next load instead of a stale copy
+ try{const r=await fetch(SMASH_URL,{cache:'no-cache'});if(!r.ok){why=r.status===404?'missing':'http';throw 0}
   SMASH=((await r.json()).moves||[]).map(cleanMove).filter(Boolean);if(SMASH.length<4){why='empty';throw 0}smash='ok'}
  catch(e){smash='failed';why=why||(location.protocol==='file:'?'file':'http')}
  const n=$('#pvNote');

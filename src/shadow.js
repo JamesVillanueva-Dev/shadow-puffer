@@ -432,7 +432,9 @@ function makeShadowData(forFrames,o){
     if(o.force&&bb)why=null;
     if(why){if(!first)first={...r,drop:why};continue}
     const box=shadowBox(bb,W,H,o.size||SHADOW_SIZE());
-    return{...r,box,tried:cand.indexOf(fi),alpha:silAlpha(mask,W,H,box,Math.max(.8,1/box.s)),rgba:cropRGBA(fr[fi],W,H,box)};
+    // blur by 1.4 source px (one output px when the GIF is scaled down): the mask's edge is only exact to a source
+    // pixel, and small GIFs are scaled up 2-3x, so a lighter blur shows that 1 px wobble as ragged edges
+    return{...r,box,tried:cand.indexOf(fi),alpha:silAlpha(mask,W,H,box,Math.max(1.4,1/box.s)),rgba:cropRGBA(fr[fi],W,H,box)};
   }
   return first||{fi:cand[0],n,W,H,drop:'empty'};
 }
