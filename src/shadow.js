@@ -127,95 +127,119 @@ function box3(d,W,H){
   return o;
 }
 /* Per-pixel class: 0 background or keyed out, 1 fighter, 2 hurtbox, 3 bubble.
-   Background (keys[0]) uses hysteresis: within 6 it is background; between 6 and tol it is kept only when it connects to
-   fighter pixels, so dark clothes (Joker's coat, Cloud's trousers) survive while faint rings and the dithered haze that
-   some GIFs leave around capsules don't. Extra keys picked by hand remove everything within tol.
-   Overlay tests read a 3x3-averaged copy, which evens out the dithering some GIFs have without flattening real texture.
-   Overlays over plain gray are flat, so a pixel only counts as overlay when all 8 pixels R away share its colour
-   (a seed); seeds then flood into neighbours of the same kind and colour, which takes in bubble edges and the narrow
-   strips of capsule beside a limb. Textured fighter pixels that happen to match a colour test stay fighter.
-   Two checks then catch flat-shaded fighters (Steve's shirt matches teal over a hurtbox):
-   - a bubble over a hurtbox only counts when it joins a bubble over the background, as real bubbles spill out;
-   - an overlay only counts when it comes within 3 px of the background. One lying wholly on the fighter can't change
-     the silhouette, so it is left as fighter rather than punching a hole. */
-function classify(d,W,H,keys,tol,L,R){
-  R=R||4;const n=W*H,c=new Uint8Array(n),ov=new Uint8Array(n),t=tol*tol,lo=Math.min(tol,6),t0=lo*lo,weak=new Uint8Array(n),k0=keys[0];
-  const st=new Int32Array(n);let top=0;const A=box3(d,W,H),HL=hurtLevels(A,n,L);
+   Everything that isn't the fighter is the background seen through a stack of flat, translucent layers: hurtbox capsules
+   are white at about 30%, and hitbox, grab, counter and reflect bubbles are a palette colour at 50%. Each capsule or
+   bubble edge adds or removes exactly one layer. So the overlays are found by flooding outward from the background:
+   the flood enters a flat patch when its colour is the colour beside it with one layer added or taken away
+   (layerStep), and steps over the thin lines between patches (capsule outlines, anti-aliased edges, crosshairs),
+   up to T pixels, without claiming them. The fighter is textured and doesn't keep those exact relations, so the
+   flood stops at its edge, wherever the capsules are; overlays lying on the fighter are never reached and stay fighter.
+   Background (keys[0]) uses hysteresis: within 6 it is background; between 6 and tol it is kept only when it connects
+   to fighter pixels, so dark clothes (Joker's coat, Cloud's trousers) survive while faint rings and haze don't.
+   Extra keys picked by hand remove everything within tol, and the flood starts from them too. */
+function flatColors(d,W,H){
+  // packed colour of each pixel whose neighbourhood is flat (5 of its 8 neighbours within 3), else -1; dithered patches
+  // are tested on a 3x3 average. Bit 24 is set when all 8 neighbours are within 2: the inside of an overlay, where
+  // the flood may land after stepping over a line. Fabric seen through a capsule is rarely that even.
+  const n=W*H,col=new Int32Array(n).fill(-1),A=box3(d,W,H);
+  const flat=(s,q,x,y)=>{let k=0,e=0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;
+      const z=(yy*W+xx)*4,m=Math.max(Math.abs(s[z]-s[q]),Math.abs(s[z+1]-s[q+1]),Math.abs(s[z+2]-s[q+2]));if(m<=3)k++;if(m<=2)e++}
+    return k<5?0:e>=8?2:1};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,q=i*4;if(d[q+3]<128)continue;
+    let f=flat(d,q,x,y);if(f){col[i]=(f>1?1<<24:0)|d[q]<<16|d[q+1]<<8|d[q+2];continue}
+    f=flat(A,q,x,y);if(f)col[i]=(f>1?1<<24:0)|A[q]<<16|A[q+1]<<8|A[q+2]}
+  return col;
+}
+// The overlay colour c (packed) is u (packed, an exact overlay colour) with one layer added or removed: white at alpha a
+// (hurtboxes) or a UFD palette colour at 50% (palColor). Returns the exact colour that layer gives, so errors never add
+// up along the flood, plus the step kind in bits 24-25 (0 white added, 1 white removed, 2 colour added, 3 colour
+// removed) and the number of coloured layers in bits 26-27; or -1.
+function layerStep(u,c,a){
+  const ur=u>>16&255,ug=u>>8&255,ub=u&255,cr=c>>16&255,cg=c>>8&255,cb=c&255,k=1-a,w=255*a,pk=(r,g,b,t)=>((t&15)<<24|Math.round(r)<<16|Math.round(g)<<8|Math.round(b))>>>0;
+  let r=ur*k+w,g=ug*k+w,b=ub*k+w;
+  if(Math.abs(cr-r)<=3&&Math.abs(cg-g)<=3&&Math.abs(cb-b)<=3)return pk(r,g,b,0);
+  r=(ur-w)/k;g=(ug-w)/k;b=(ub-w)/k;
+  if(r>=-2&&g>=-2&&b>=-2&&Math.abs(cr-r)<=3&&Math.abs(cg-g)<=3&&Math.abs(cb-b)<=3)return pk(Math.max(0,r),Math.max(0,g),Math.max(0,b),1);
+  // intangible hurtboxes are blue instead of white and darken toward (0,0,142): about 36% each, about 52% for reflect
+  // and counter boxes. Counted as hurtbox layers (kind 0 or 1) and told apart from white by m=1.
+  if(ur+ug>=24){const k=(cr+cg)/(ur+ug),bb=ub*k+(1-k)*142;
+    if(k>=.4&&k<=.82&&Math.abs(cr-ur*k)<=2&&Math.abs(cg-ug*k)<=2&&Math.abs(cb-bb)<=4)return pk(ur*k,ug*k,bb,4)}
+  if(cr+cg>=24){const k=(ur+ug)/(cr+cg),bb=(ub-(1-k)*142)/k;
+    if(k>=.4&&k<=.82&&Math.abs(ur-cr*k)<=2&&Math.abs(ug-cg*k)<=2&&bb>=-3&&Math.abs(cb-bb)<=4)return pk(ur/k,ug/k,Math.max(0,bb),5)}
+  // coloured layers: m identical bubbles with the same edge (Steve's four pickaxe hitboxes) cover at 1-0.5^m
+  const sn=v=>v<42?0:v<106?84:v<149?128:v<212?170:254;   // nearest palette level
+  for(let m=1;m<=3;m++){const t=1-Math.pow(.5,m),q=(v,o)=>o+(v-o)/t;
+    if(palColor(q(cr,ur),q(cg,ug),q(cb,ub)))return pk(ur+t*(sn(q(cr,ur))-ur),ug+t*(sn(q(cg,ug))-ug),ub+t*(sn(q(cb,ub))-ub),2|m<<2);
+    if(m>2)continue;
+    if(palColor(q(ur,cr),q(ug,cg),q(ub,cb))){r=(ur-t*sn(q(ur,cr)))/(1-t);g=(ug-t*sn(q(ug,cg)))/(1-t);b=(ub-t*sn(q(ub,cb)))/(1-t);
+      if(r>=-3&&g>=-3&&b>=-3&&r<=258&&g<=258&&b<=258)return pk(Math.min(255,Math.max(0,r)),Math.min(255,Math.max(0,g)),Math.min(255,Math.max(0,b)),3|m<<2)}}
+  return -1;
+}
+// Can pixel colour c sit on a thin line or anti-aliased edge of the overlay colour u? Such pixels lie on the colour line
+// from u toward white or toward a palette colour (a partial layer added or removed). Textured fighter pixels don't.
+function overlayEdge(u,c,hi){
+  const ur=u>>16&255,ug=u>>8&255,ub=u&255,dr=(c>>16&255)-ur,dg=(c>>8&255)-ug,db=(c&255)-ub;
+  if(dr*dr+dg*dg+db*db<=100)return true;
+  const L=[255,255,255,254,0,0,254,0,254,254,84,84,128,254,254,254,128,254,0,254,254,128,0,128,254,84,254,254,128,128,254,170,170,0,0,254,254,254,0,0,254,0,0,0,142];
+  for(let i=0;i<L.length;i+=3){const xr=L[i]-ur,xg=L[i+1]-ug,xb=L[i+2]-ub,xx=xr*xr+xg*xg+xb*xb;if(xx<100)continue;
+    const t=(dr*xr+dg*xg+db*xb)/xx;if(t<-1.1||t>(hi||.8))continue;const er=dr-t*xr,eg=dg-t*xg,eb=db-t*xb;if(er*er+eg*eg+eb*eb<=64)return true}
+  return false;
+}
+function classify(d,W,H,keys,tol,L,R,out){
+  R=R||2;const n=W*H,c=new Uint8Array(n),t=tol*tol,k0=keys[0],T=Math.max(2,R),weak=new Uint8Array(n),seed=new Uint8Array(n);
+  // hurtbox alpha from the learned single-capsule gray
+  const bgv=k0?(k0[0]+k0[1]+k0[2])/3:64,HL=hurtLevels(box3(d,W,H),n,L),a=Math.min(.45,Math.max(.15,(HL[1]-bgv)/(255-bgv)));
   for(let i=0,q=0;i<n;i++,q+=4){
-    if(d[q+3]<128)continue;let on=1;
-    for(let j=1;j<keys.length;j++){const k=keys[j],a=d[q]-k[0],b=d[q+1]-k[1],e=d[q+2]-k[2];if(a*a+b*b+e*e<=t){on=0;break}}
-    if(!on)continue;
-    if(k0){const a=d[q]-k0[0],b=d[q+1]-k0[1],e=d[q+2]-k0[2],dd=a*a+b*b+e*e;if(dd<=t0)continue;if(dd<=t)weak[i]=1}
-    c[i]=1;const r=A[q],g=A[q+1],b=A[q+2];
-    if(!weak[i])ov[i]=hurtGray(r,g,b,HL,3)?2:[0,3,4][bubbleColor(r,g,b,L)]}  // 2 hurtbox, 3 bubble over gray, 4 bubble over hurtbox
-  const near=(p,q,e)=>Math.abs(A[p]-A[q])<=e&&Math.abs(A[p+1]-A[q+1])<=e&&Math.abs(A[p+2]-A[q+2])<=e;
-  const done=new Uint8Array(n);
-  const flat=(x,y,r)=>{r=r||R;if(x<r||y<r||x>=W-r||y>=H-r)return false;const q=(y*W+x)*4;
-    for(let dy=-r;dy<=r;dy+=r)for(let dx=-r;dx<=r;dx+=r)if((dx||dy)&&!near(((y+dy)*W+x+dx)*4,q,3))return false;return true};
-  for(let y=R;y<H-R;y++)for(let x=R;x<W-R;x++){const i=y*W+x;if(ov[i]&&flat(x,y)){c[i]=ov[i];done[i]=1;st[top++]=i}}
-  for(let h=0;h<top;h++){const i=st[h],x=i%W,y=(i-x)/W;
-    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const j=yy*W+xx;
-      if(done[j]||ov[j]!==ov[i]||!near(j*4,i*4,4))continue;done[j]=1;c[j]=ov[j];st[top++]=j}}
-  const lab=new Int32Array(n);let nl=0;const keep=[0],sub=[0];
-  const grow=(s0,pass,mark)=>{let t=0;st[t++]=s0;lab[s0]=mark;let hit=0;
-    for(let h=0;h<t;h++){const i=st[h],x=i%W,y=(i-x)/W;if(pass(i,true))hit=1;
-      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const j=yy*W+xx;
-        if(lab[j]!==0||!pass(j,false))continue;lab[j]=mark;st[t++]=j}}
-    return hit};
-  // bubbles over hurtboxes must join bubbles over gray
-  for(let i=0;i<n;i++)if(c[i]===4&&!lab[i]){nl++;sub.push(grow(i,(j,chk)=>chk?c[j]===3:c[j]===3||c[j]===4,nl))}
-  for(let i=0;i<n;i++)if(c[i]===4)c[i]=sub[lab[i]]?3:1;
-  // overlays must reach the background (faint pixels count as background here)
-  lab.fill(0);nl=0;const bgm=new Uint8Array(n);for(let i=0;i<n;i++)bgm[i]=!c[i]||(weak[i]&&c[i]===1)?1:0;
-  const D=distTo(bgm,W,H,1);
-  for(let i=0;i<n;i++)if((c[i]===2||c[i]===3)&&!lab[i]){nl++;keep.push(grow(i,(j,chk)=>chk?D[j]<=3:c[j]===2||c[j]===3,nl))}
-  for(let i=0;i<n;i++)if((c[i]===2||c[i]===3)&&!keep[lab[i]])c[i]=1;
-  // Overlapping bubbles: each adds a 50% layer, so where they overlap the colour is one more palette colour over the
-  // colour beside it (Link's spin attack stacks three). A flat patch near a kept bubble is bubble too when its colour is
-  // a palette colour at 50% over a bubble colour within reach of it: a kept bubble, or a sliver of plain bubble too
-  // narrow to have passed the flatness test. Rounds take in deeper stacks. The test is against colours actually beside
-  // the patch, and a patch must be nearly one exact colour (its two commonest colours cover 60% of it), as overlays over
-  // plain gray are; the fighter seen through a bubble shades smoothly over many colours and doesn't pass.
-  // Slivers of plain bubble between a kept bubble and the background (too narrow for the flatness test, too wide for
-  // the opening later) go too: flat at radius 1, a bubble colour, and touching the background.
-  const reach=2*R+4,dist=new Uint8Array(n),mk=new Int32Array(n),q2=new Int32Array(n);let stamp=0;
-  const nb=(i,f)=>{const x=i%W,y=(i-x)/W;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if((dx||dy)&&xx>=0&&yy>=0&&xx<W&&yy<H)f(yy*W+xx)}};
-  const inner3=i=>{const x=i%W,y=(i-x)/W;if(x<1||y<1||x>=W-1||y>=H-1)return false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(c[i+dy*W+dx]!==3)return false;return true};
-  for(let round=0;round<4;round++){
-    // pixels within reach of a kept bubble
-    stamp++;let t=0;for(let i=0;i<n;i++)if(c[i]===3){mk[i]=stamp;dist[i]=0;q2[t++]=i}
-    for(let h=0;h<t;h++){const i=q2[h];if(dist[i]<reach)nb(i,j=>{if(mk[j]!==stamp){mk[j]=stamp;dist[j]=dist[i]+1;q2[t++]=j}})}
-    const near3=stamp,regs=[];
-    // flat patches of fighter pixels there
-    const seen=++stamp;
-    for(let i=0;i<n;i++){
-      if(c[i]!==1||weak[i]||mk[i]!==near3)continue;const x=i%W,y=(i-x)/W,q=i*4;
-      const sl=bubbleColor(A[q],A[q+1],A[q+2],L)===1&&flat(x,y,1);if(!sl&&!flat(x,y))continue;
-      const reg=[i];mk[i]=seen;
-      for(let h=0;h<reg.length;h++)nb(reg[h],j=>{if(mk[j]!==seen&&c[j]===1&&!weak[j]&&near(j*4,q,5)){mk[j]=seen;reg.push(j)}});
-      regs.push([q,reg,sl])}
-    let added=0;
-    for(const[,reg,sl]of regs){
-      const hist=new Map();for(const p of reg){const z=p*4,k=d[z]<<16|d[z+1]<<8|d[z+2];hist.set(k,(hist.get(k)||0)+1)}
-      const hc=[...hist].sort((a,b)=>b[1]-a[1]);if((hc[0][1]+(hc[1]?hc[1][1]:0))<reg.length*.6)continue;
-      const P=hc[0][0],pr=P>>16,pg=P>>8&255,pb=P&255;
-      if(sl&&reg.some(p=>D[p]<=3)){for(const p of reg)c[p]=3;added++;continue}
-      // bubble colours within reach of the patch
-      const me=++stamp,us=new Set();let k=0;for(const p of reg){mk[p]=me;dist[p]=0;q2[k++]=p}
-      for(let h=0;h<k&&us.size<64;h++){const i=q2[h];if(dist[i]>=reach)continue;
-        nb(i,j=>{if(mk[j]===me)return;mk[j]=me;dist[j]=dist[i]+1;q2[k++]=j;const z=j*4;
-          if(c[j]===3){if(inner3(j))us.add(A[z]<<16|A[z+1]<<8|A[z+2])}
-          else if(c[j]===1&&bubbleColor(d[z],d[z+1],d[z+2],L)===1&&!flat(j%W,(j-j%W)/W))us.add(d[z]<<16|d[z+1]<<8|d[z+2])})}
-      let ok=false;
-      for(const u of us){const r=u>>16,g=u>>8&255,b=u&255;if(Math.abs(r-pr)<=6&&Math.abs(g-pg)<=6&&Math.abs(b-pb)<=6)continue;
-        if(palColor(2*pr-r,2*pg-g,2*pb-b)){ok=true;break}}
-      if(ok){for(const p of reg)c[p]=3;added++}}
-    if(!added)break}
+    if(d[q+3]<128){seed[i]=1;continue}
+    for(let j=1;j<keys.length;j++){const k=keys[j],x=d[q]-k[0],y=d[q+1]-k[1],z=d[q+2]-k[2];if(x*x+y*y+z*z<=t){seed[i]=1;break}}
+    if(seed[i]||!k0)continue;
+    const x=d[q]-k0[0],y=d[q+1]-k0[1],z=d[q+2]-k0[2],dd=x*x+y*y+z*z;if(dd<=36)seed[i]=1;else if(dd<=t)weak[i]=1}
+  const col=flatColors(d,W,H),twin=new Uint8Array(n),reg=new Int32Array(n).fill(-1),dep=new Uint8Array(n),car=new Int32Array(n),nw=new Uint8Array(n),np=new Uint8Array(n),cw=new Uint8Array(n),cp=new Uint8Array(n);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(col[i]>=0)continue;const q=i*4;let k=0;
+    for(let dy=-1;dy<=1&&k<2;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;
+      const z=(yy*W+xx)*4;if(Math.abs(d[z]-d[q])<=2&&Math.abs(d[z+1]-d[q+1])<=2&&Math.abs(d[z+2]-d[q+2])<=2)k++}
+    if(k>=2)twin[i]=1}
+  let qu=new Int32Array(Math.max(1024,n)),head=0,tail=0;
+  const push=i=>{if(tail>=qu.length){const z=new Int32Array(qu.length*2);z.set(qu.subarray(head,tail));tail-=head;head=0;qu=z}qu[tail++]=i};
+  for(let i=0;i<n;i++)if(seed[i]){const q=i*4;reg[i]=d[q]<<16|d[q+1]<<8|d[q+2];push(i)}
+  const near=(u,v,e)=>Math.abs((u>>16&255)-(v>>16&255))<=e&&Math.abs((u>>8&255)-(v>>8&255))<=e&&Math.abs((u&255)-(v&255))<=e;
+  while(head<tail){
+    if(head>1<<20&&head*2>tail){qu.copyWithin(0,head,tail);tail-=head;head=0}
+    // each region also counts its white and coloured layers (nw, np; carried over a hop in cw, cp): stacks deeper than
+    // 4 white or 6 coloured layers aren't followed, as a light fighter seen through a few capsules matches them
+    const p=qu[head++],x=p%W,y=(p-x)/W,inR=reg[p]>=0,u=inR?reg[p]:car[p],dp=inR?0:dep[p],w0=inR?nw[p]:cw[p],p0=inR?np[p]:cp[p];
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;
+      const q=yy*W+xx;if(reg[q]>=0)continue;const cf=col[q];
+      if(cf>=0){const cq=cf&0xffffff;
+        // inside a region: same exact colour (2). After a hop: one layer more or less, landing where it's very flat
+        // or on the exact colour.
+        if(!dp&&near(cq,u,2)){reg[q]=u;nw[q]=w0;np[q]=p0;push(q);continue}
+        const v=layerStep(u,cq,a);
+        if(v>=0&&(!dp||cf>>>24||near(cq,v&0xffffff,1))){const kd=v>>>24&3,nm=v>>>26&3,w1=kd===0?w0+1:kd===1?Math.max(0,w0-1):w0,p1=kd===2?p0+nm:kd===3?Math.max(0,p0-nm):p0;
+          if(w1<=4&&p1<=6){reg[q]=v&0xffffff;nw[q]=w1;np[q]=p1;push(q);continue}}}
+      else if(twin[q]){
+        // a band of overlay too thin to look flat (a capsule sticking out 2 px past a limb): exact colour only
+        const z=q*4,rc=d[z]<<16|d[z+1]<<8|d[z+2];
+        if(!dp&&near(rc,u,1)){reg[q]=u;nw[q]=w0;np[q]=p0;push(q);continue}
+        const v=layerStep(u,rc,a);
+        if(v>=0&&near(rc,v&0xffffff,1)){const kd=v>>>24&3,nm=v>>>26&3,w1=kd===0?w0+1:kd===1?Math.max(0,w0-1):w0,p1=kd===2?p0+nm:kd===3?Math.max(0,p0-nm):p0;
+          if(w1<=4&&p1<=6){reg[q]=v&0xffffff;nw[q]=w1;np[q]=p1;push(q);continue}}}
+      if(dp<T&&(!dep[q]||dep[q]>dp+1)){const z=q*4;if(!overlayEdge(u,d[z]<<16|d[z+1]<<8|d[z+2]))continue;dep[q]=dp+1;car[q]=u;cw[q]=w0;cp[q]=p0;push(q)}}}
+  if(out)out.reg=reg;
+  // classes
+  for(let i=0;i<n;i++){
+    if(seed[i])continue;const u=reg[i];
+    if(u<0){c[i]=1;continue}
+    const r=u>>16&255,g=u>>8&255,b=u&255;
+    if(k0&&Math.abs(r-k0[0])<=6&&Math.abs(g-k0[1])<=6&&Math.abs(b-k0[2])<=6)continue;
+    c[i]=Math.max(r,g,b)-Math.min(r,g,b)<=12||!np[i]?2:3}
   // faint pixels stay only when joined to fighter pixels
-  top=0;for(let i=0;i<n;i++)if(c[i]===1&&!weak[i])st[top++]=i;
+  const st=new Int32Array(n);let top=0;for(let i=0;i<n;i++)if(c[i]===1&&!weak[i])st[top++]=i;
   for(let h=0;h<top;h++){const i=st[h],x=i%W;
     for(const j of[x>0?i-1:-1,x<W-1?i+1:-1,i-W,i+W])if(j>=0&&j<n&&weak[j]&&c[j]===1){weak[j]=0;st[top++]=j}}
   for(let i=0;i<n;i++)if(weak[i]&&c[i]===1)c[i]=0;
+  if(out){for(let i=0;i<n;i++)if(c[i]!==1)weak[i]=0;out.faint=weak}  // faint pixels kept as fighter
   return c;
 }
 
@@ -259,18 +283,19 @@ function bbox(on,W,H){let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let x=0;
 
 /* The fighter mask for one full-resolution frame:
    1. classify pixels; overlay pixels (hurtbox gray, bubble colours) and background are off
-   2. open (radius ~2 px) and drop the thin pieces it removes when they sit on or beside an overlay: crosshairs, bubble rims
-   3. close and fill small holes to repair the body where overlays covered it, then drop specks */
+   2. open and drop the thin pieces it removes when they run along an overlay for at least half their length (capsule
+      outlines and anti-aliased edges the flood stepped over, crosshairs, lines) or are mostly faint, near-background
+      pixels (the afterimage rings some GIFs draw). A thin part of the fighter (Joker's knife, a sword) only touches an
+      overlay at its base, so it stays; dark clothes are faint too, but thick.
+   3. drop specks and fill small holes */
 function fighterMask(d,W,H,keys,tol,L){
-  const s=Math.max(1,Math.max(W,H)/700),c=classify(d,W,H,keys,tol,L,Math.max(2,Math.round(2*s))),m=new Uint8Array(W*H),ov=new Uint8Array(W*H);
-  for(let i=0;i<W*H;i++){m[i]=c[i]===1?1:0;ov[i]=c[i]>=2?1:0}
-  const r=Math.round(2*s),op=dilate(erode(m,W,H,r),W,H,r),near=dilate(ov,W,H,Math.round(3*s)),thin=new Uint8Array(W*H);
-  for(let i=0;i<W*H;i++)thin[i]=m[i]&&!op[i]?1:0;
-  const t=comps(thin,W,H,1),kill=new Uint8Array(t.sz.length);
-  for(let i=0;i<W*H;i++)if(thin[i]&&near[i])kill[t.lab[i]]=1;
-  for(let i=0;i<W*H;i++)if(thin[i]&&kill[t.lab[i]])m[i]=0;
-  const rc=Math.round(4*s),cl=erode(dilate(m,W,H,rc),W,H,rc);
-  for(let i=0;i<W*H;i++)if(cl[i]&&!m[i]&&c[i]!==0)m[i]=1;  // closing only re-fills pixels covered by overlays, never background
+  const n=W*H,s=Math.max(1,Math.max(W,H)/700),o={},c=classify(d,W,H,keys,tol,L,Math.max(2,Math.round(2*s)),o),fa=o.faint,m=new Uint8Array(n),ov=new Uint8Array(n);
+  for(let i=0;i<n;i++){m[i]=c[i]===1?1:0;ov[i]=c[i]>=2?1:0}
+  const r=Math.max(1,Math.round(1.2*s)),op=dilate(erode(m,W,H,r),W,H,r),near=dilate(ov,W,H,Math.round(1.5*s)+1),thin=new Uint8Array(n);
+  for(let i=0;i<n;i++)thin[i]=m[i]&&!op[i]?1:0;
+  const t=comps(thin,W,H,1),hit=new Int32Array(t.sz.length),dim=new Int32Array(t.sz.length);
+  for(let i=0;i<n;i++)if(thin[i]){if(near[i])hit[t.lab[i]]++;if(fa[i])dim[t.lab[i]]++}
+  for(let i=0;i<n;i++)if(thin[i]){const k=t.lab[i];if(hit[k]*2>=t.sz[k]||dim[k]*2>=t.sz[k])m[i]=0}
   return clean(m,W,H,.02);
 }
 
@@ -435,5 +460,5 @@ function pngWrap(w,h,lv,idat,rgb){
 }
 function silData(m){const d=new Uint8ClampedArray(m.length*4),c=SIL_RGB();for(let i=0;i<m.length;i++)if(m[i]){d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=255}return d}
 
-const SHADOW_LIB={decodeGif,lzw,sampleRGBA,bgColor,keyMask,overlayLevels,bubbleColor,palColor,hurtGray,hurtLevels,box3,classify,distTo,erode,dilate,comps,clean,bbox,fighterMask,shapeProblem,frameStat,pickFrames,pickFrame,shadowBox,blurMask,silAlpha,cropRGBA,SHADOW_SIZE,scanFrames,makeShadowData,pngRows,pngWrap,SIL_RGB,silData};
+const SHADOW_LIB={decodeGif,lzw,sampleRGBA,bgColor,keyMask,overlayLevels,bubbleColor,palColor,hurtGray,hurtLevels,box3,flatColors,layerStep,overlayEdge,classify,distTo,erode,dilate,comps,clean,bbox,fighterMask,shapeProblem,frameStat,pickFrames,pickFrame,shadowBox,blurMask,silAlpha,cropRGBA,SHADOW_SIZE,scanFrames,makeShadowData,pngRows,pngWrap,SIL_RGB,silData};
 if(typeof module==='object'&&module.exports)module.exports=SHADOW_LIB;
