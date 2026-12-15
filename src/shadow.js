@@ -226,6 +226,36 @@ function classify(d,W,H,keys,tol,L,R,out){
         if(v>=0&&near(rc,v&0xffffff,1)){const kd=v>>>24&3,nm=v>>>26&3,w1=kd===0?w0+1:kd===1?Math.max(0,w0-1):w0,p1=kd===2?p0+nm:kd===3?Math.max(0,p0-nm):p0;
           if(w1<=4&&p1<=6){reg[q]=v&0xffffff;nw[q]=w1;np[q]=p1;push(q);continue}}}
       if(dp<T&&(!dep[q]||dep[q]>dp+1)){const z=q*4;if(!overlayEdge(u,d[z]<<16|d[z+1]<<8|d[z+2]))continue;dep[q]=dp+1;car[q]=u;cw[q]=w0;cp[q]=p0;push(q)}}}
+  // The outlines and anti-aliased rims stepped over above stay unclaimed, so a 3 px capsule outline running along a
+  // limb a capsule's width away from it survives the opening as a stray line (Captain Falcon's up tilt). A stepped-over
+  // pixel is overlay too when the shortest straight line through it (across, down or diagonal) crosses only
+  // stepped-over pixels, at most 2T of them, between flood regions of different colours, one of them a sizeable
+  // overlay patch: an outline always parts a capsule from the background or from where it overlaps another.
+  // These stay:
+  // - the up to T px the hop reaches into a light limb from the overlay beside it: the fighter is on their other side
+  // - a thin blade with the background or one capsule on both sides, or beside a small flat spot of it the flood took
+  //   for overlay
+  // - a band darker than the regions it parts (outlines and rims are lighter or in between)
+  // - a band that doesn't run along the edge: an outline still parts the same two regions T px further along it, but
+  //   a blade crossing a capsule's edge has the background or the capsule on both sides by then
+  // - against the background, a band parting regions two layers apart unless it is at most T+1 px wide and runs on
+  //   for 2T px both ways: two capsules ending together draw one outline over the other, but a pale blade lying along
+  //   a capsule's thin outer ring for a short way parts its inside from the background too
+  {const bgc=u=>k0&&Math.abs((u>>16&255)-k0[0])<=6&&Math.abs((u>>8&255)-k0[1])<=6&&Math.abs((u&255)-k0[2])<=6,
+      lum=u=>(u>>16&255)+(u>>8&255)+(u&255),cl=new Uint8Array(n),om=new Uint8Array(n),DIR=[[1,0],[0,1],[1,1],[1,-1]],big=16*R*R;
+    for(let i=0;i<n;i++)om[i]=reg[i]>=0&&!bgc(reg[i])?1:0;
+    const oc=comps(om,W,H,1),large=j=>om[j]&&oc.sz[oc.lab[j]]>=big;
+    const end=(x,y,dx,dy)=>{for(let k=1;k<=2*T;k++){const xx=x+k*dx,yy=y+k*dy;if(xx<0||yy<0||xx>=W||yy>=H)return null;const j=yy*W+xx;
+      if(reg[j]>=0)return[k,j];if(!dep[j])return null}return null};
+    const cross=(x,y,dx,dy)=>{if(x<0||y<0||x>=W||y>=H)return null;const i=y*W+x;if(reg[i]>=0||!dep[i])return null;
+      const a=end(x,y,dx,dy);if(!a)return null;const b=end(x,y,-dx,-dy);return b&&a[0]+b[0]-1<=2*T?[a[0]+b[0],a[1],b[1]]:null};
+    for(let i=0;i<n;i++){if(reg[i]>=0||!dep[i])continue;const x=i%W,y=(i-x)/W,z=i*4,li=d[z]+d[z+1]+d[z+2];let best=1e9,ja=0,jb=0,bd=null,bn=0;
+      for(const D of DIR){const c=cross(x,y,D[0],D[1]);if(!c)continue;const w=c[0]*(D[0]&&D[1]?Math.SQRT2:1);if(w<best){best=w;ja=c[1];jb=c[2];bd=D;bn=c[0]-1}}
+      if(!bd||!(large(ja)||large(jb))||near(reg[ja],reg[jb],6)||li<Math.min(lum(reg[ja]),lum(reg[jb]))-12)continue;
+      const[dx,dy]=bd,same=(g,k)=>{const c=cross(x-g*k*dy,y+g*k*dx,dx,dy);return c&&near(reg[c[1]],reg[ja],6)&&near(reg[c[2]],reg[jb],6)};
+      if(layerStep(reg[ja],reg[jb],a)<0&&(bgc(reg[ja])||bgc(reg[jb]))){if(bn<=T+1&&same(1,T)&&same(-1,T)&&same(1,2*T)&&same(-1,2*T))cl[i]=1}
+      else if(same(1,T)||same(-1,T))cl[i]=1}
+    for(let i=0;i<n;i++)if(cl[i]){reg[i]=car[i];nw[i]=cw[i];np[i]=cp[i]}}
   if(out)out.reg=reg;
   // classes
   for(let i=0;i<n;i++){
@@ -267,15 +297,22 @@ function comps(m,W,H,v){
   return{lab,sz,edge};
 }
 // Drop specks (under 12% of the biggest piece) and small pieces far from it, then fill enclosed holes smaller than
-// holeFrac of the shape.
-function clean(m,W,H,holeFrac){
+// holeFrac of the shape. A piece of at least 1% and gap px thick, within gap px of a kept one, stays though: a shin or
+// foot that only joined the knee through capsule outlines, where the overlay between them was flooded. A thin stick
+// beside the body still goes.
+function clean(m,W,H,holeFrac,gap){
   const a=comps(m,W,H,1);let big=0,bi=0,area=0;a.sz.forEach((s,k)=>{if(s>big){big=s;bi=k}});const min=Math.max(10,big*.12);
   // pieces well away from the main body go too, unless they are big: a projectile across the screen (Fox's blaster
   // shot) would otherwise stretch the crop and shrink the fighter to a speck
   const bx=a.sz.map(()=>[W,H,-1,-1]);
   for(let i=0;i<W*H;i++)if(m[i]){const b=bx[a.lab[i]],x=i%W,y=(i-x)/W;if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}
   const B=bx[bi],g=.35*Math.max(B[2]-B[0],B[3]-B[1]),far=b=>b[2]<B[0]-g||b[0]>B[2]+g||b[3]<B[1]-g||b[1]>B[3]+g;
-  for(let i=0;i<W*H;i++)if(m[i]){const k=a.lab[i];if(a.sz[k]<min||(a.sz[k]<big*.5&&far(bx[k])))m[i]=0;else area++}
+  const keep=a.sz.map((s,k)=>k>0&&s>=min&&!(s<big*.5&&far(bx[k])));
+  if(gap){const D0=distTo(m,W,H,0),thick=new Float32Array(a.sz.length);for(let i=0;i<W*H;i++)if(m[i]&&D0[i]>thick[a.lab[i]])thick[a.lab[i]]=D0[i];
+    for(let more=1,it=0;more&&it<4;it++){more=0;const km=new Uint8Array(W*H);for(let i=0;i<W*H;i++)if(m[i]&&keep[a.lab[i]])km[i]=1;
+      const D=distTo(km,W,H,1);
+      for(let i=0;i<W*H;i++)if(m[i]){const k=a.lab[i];if(!keep[k]&&a.sz[k]>=Math.max(10,big*.01)&&thick[k]>=gap&&D[i]<=gap){keep[k]=true;more=1}}}}
+  for(let i=0;i<W*H;i++)if(m[i]){if(!keep[a.lab[i]])m[i]=0;else area++}
   const h=comps(m,W,H,0),lim=area*(holeFrac==null?.015:holeFrac);for(let i=0;i<W*H;i++)if(!m[i]&&!h.edge[h.lab[i]]&&h.sz[h.lab[i]]<lim)m[i]=1;
   return m;
 }
@@ -296,7 +333,7 @@ function fighterMask(d,W,H,keys,tol,L){
   const t=comps(thin,W,H,1),hit=new Int32Array(t.sz.length),dim=new Int32Array(t.sz.length);
   for(let i=0;i<n;i++)if(thin[i]){if(near[i])hit[t.lab[i]]++;if(fa[i])dim[t.lab[i]]++}
   for(let i=0;i<n;i++)if(thin[i]){const k=t.lab[i];if(hit[k]*2>=t.sz[k]||dim[k]*2>=t.sz[k])m[i]=0}
-  return clean(m,W,H,.02);
+  return clean(m,W,H,.02,Math.round(4*s));
 }
 
 /* Shape checks on a finished mask. Returns null when the shadow is usable, or the reason to drop it. */
