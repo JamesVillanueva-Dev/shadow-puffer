@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shadow Showdown</title>
-<meta name="claude:search" content="A pass-the-device party game: players name a fighting-game character and the move it is doing from a blacked-out silhouette, then pass a lit cartoon bomb before its hidden fuse blows. Hearts, bots, a heart meter for harder shadows, and a move-pack maker that turns hitbox GIFs into silhouettes. Night-arena fighting-game look: spotlight stage, bold italic condensed type, angled panels, P1 to P8 player colours. Like a silhouette quiz crossed with hot potato.">
+<meta name="claude:search" content="A party game for one passed-around device or online rooms that friends join from their phones: players name a fighting-game character and the move it is doing from a blacked-out silhouette, then pass a lit cartoon bomb before its hidden fuse blows. Hearts, bots, a heart meter for harder shadows, and a move-pack maker that turns hitbox GIFs into silhouettes. Night-arena fighting-game look: spotlight stage, bold italic condensed type, angled panels, P1 to P8 player colours. Like a silhouette quiz crossed with hot potato.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;800&family=Barlow+Condensed:ital,wght@0,700;1,800;1,900&display=swap" rel="stylesheet">
 <style>
@@ -105,6 +105,14 @@ input,select{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .how{margin-top:28px;max-width:76ch}.how summary{font:italic 800 20px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.03em;cursor:pointer;min-height:44px;display:flex;align-items:center}
 .how ol{padding-left:1.2em;margin:4px 0}.how li{margin:4px 0}
+.seat .who{display:grid;place-items:center;border:2px solid var(--line);border-radius:6px;font-weight:700;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.seat .who.on{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.online{margin-top:20px;padding-top:16px;border-top:2px solid var(--line)}.online h3{font-size:24px;margin-bottom:2px}
+.room{margin-top:12px;padding:12px 16px;border:2px dashed var(--gold);border-radius:8px}
+.room p{margin:4px 0}.room a{color:inherit;font-weight:700;overflow-wrap:anywhere}
+.rcode{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}.rcode b{font:italic 900 46px/1 'Barlow Condensed',sans-serif;letter-spacing:.14em}
+.solo{max-width:600px;margin:0 auto}.solo .board{margin:16px 0}
+.netbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10;background:var(--ink);color:var(--bg);font-weight:700;padding:10px 18px;border-radius:6px;box-shadow:0 8px 24px -8px #000a;width:max-content;max-width:calc(100% - 32px)}
 @media(max-width:760px){.setup{grid-template-columns:minmax(0,1fr)}.setup .spot{width:min(100%,420px);margin:auto}}
 @media(max-width:420px){.opts{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -119,6 +127,18 @@ input,select{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border
    <p class="muted" style="margin:0">Pass one phone or laptop around. Bots take their own turns.</p>
    <div id="seats"></div>
    <div class="row"><button id="addHuman" class="ghost">Add player</button><button id="addBot" class="ghost">Add bot</button></div>
+   <div class="online">
+    <h3>Play online</h3>
+    <p class="muted small" style="margin:0">Open a room and friends join from their own phones. Players on this device and bots still play too.</p>
+    <div class="row" id="roomBtns"><button id="openRoom" class="ghost">Open a room</button><button id="toJoin" class="ghost">Join a room</button></div>
+    <div id="room" class="room" hidden>
+     <p class="rcode"><span class="muted small">Room code</span><b id="roomCode"></b></p>
+     <p class="small">Friends join at <a id="roomLink" target="_blank" rel="noopener"></a></p>
+     <p id="roomNote" class="muted small"></p>
+     <div class="row" style="margin-top:8px"><button id="copyLink" class="ghost">Copy invite link</button><button id="closeRoom" class="ghost">Close room</button></div>
+    </div>
+    <p id="netMsg" class="small" aria-live="polite"></p>
+   </div>
    <div class="opts">
     <label>Starting hearts<select id="optHearts"><option>1</option><option>2</option><option>3</option></select></label>
     <label>Fuse<select id="optFuse"><option value="6,15">Short, 6 to 15 s</option><option value="10,30">Classic, 10 to 30 s</option><option value="20,45">Long, 20 to 45 s</option></select></label>
@@ -136,8 +156,31 @@ input,select{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border
   <li>Name both and the bomb passes to the next player with a fresh shadow. The fuse is hidden, lasts 10 to 30 seconds a round, keeps burning as it's passed, and always gives the next holder at least 8 seconds.</li>
   <li>If it blows up in your hands you lose a heart. Last fighter standing wins.</li>
   <li>Harder shadows fill your heart meter faster, plus 1 for naming it on the first try. Fill the meter to earn an extra heart.</li>
+  <li>Online, everyone sees the shadow and the guesses on their own screen, but only the bomb holder can answer.</li>
  </ol></details>
 </div></section>
+
+<section id="join" class="band" hidden><div class="wrap solo">
+ <form id="joinForm" class="panel" autocomplete="off">
+  <h2>Join a room</h2>
+  <p class="muted" style="margin:0">Get the 4-letter code from whoever opened the room.</p>
+  <div class="opts">
+   <label>Room code<input id="jCode" maxlength="4" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.12em"></label>
+   <label>Your name<input id="jName" maxlength="16" spellcheck="false"></label>
+  </div>
+  <button id="jGo" class="big" style="width:100%">Join</button>
+  <p id="jMsg" class="small warn" aria-live="polite"></p>
+  <button type="button" id="jBack" class="ghost">Back</button>
+ </form>
+</div></section>
+
+<section id="lobby" class="band" hidden><div class="wrap solo"><div class="panel">
+ <h2>Room <span id="lbCode"></span></h2>
+ <p id="lbNote" style="margin:4px 0 0;font-weight:600" aria-live="polite"></p>
+ <div id="lbSeats" class="board"></div>
+ <p id="lbInfo" class="muted small"></p>
+ <button id="lbLeave" class="ghost">Leave room</button>
+</div></div></section>
 
 <style>
 .board{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
@@ -170,6 +213,7 @@ input,select{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border
     <button id="gGo" class="big">Name it</button>
    </form>
    <p id="fb" class="fb" aria-live="polite"></p>
+   <p id="watch" class="muted small" hidden>You're watching this game. You'll play in the next one.</p>
    <ol id="log" class="log"></ol>
    <button id="quit" class="ghost">End game</button>
   </div>
@@ -193,7 +237,7 @@ table{border-collapse:collapse;width:100%;margin-bottom:20px;font-size:17px}th,t
 <div id="reveal" class="veil" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rvTitle">
  <p class="boom">BOOM!</p><h3 id="rvTitle"></h3>
  <div class="pair"><img id="rvSil" alt="The shadow"><img id="rvImg" alt="The move it came from"></div>
- <p id="rvNote"></p><button id="rvNext" class="big" style="width:100%">Next round</button>
+ <p id="rvNote"></p><button id="rvNext" class="big" style="width:100%">Next round</button><p id="rvWait" class="muted" hidden></p>
 </div></div>
 
 <section id="over" class="band" hidden><div class="win">
@@ -201,8 +245,10 @@ table{border-collapse:collapse;width:100%;margin-bottom:20px;font-size:17px}th,t
  <h2 id="winName"></h2>
  <table id="stand"></table>
  <button id="again" class="big">Play again</button>
+ <p id="overNote" class="muted" hidden></p><button id="overLeave" class="ghost" hidden>Leave room</button>
 </div></section>
 </main>
+<p id="netBar" class="netbar" role="status" hidden></p>
 
 <style>
 .packgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:start}
@@ -426,13 +472,20 @@ $('#edSave').onclick=async()=>{if(!ed)return;const c=$('#edChar').value.trim(),m
 const BOTN=['Bot Blaze','Bot Volt','Bot Rook','Bot Ace','Bot Jinx','Bot Nova','Bot Dash'];
 // player colours, P1 to P8: seat stripes in setup and the chips on the board
 const PC=['#ff4d5b','#3d7bff','#f5b400','#22c56e','#ff8a2a','#1fc2db','#ff5fb0','#9b6bff'];
-let S=store.get('sp-setup',null);if(!S||!Array.isArray(S.seats)||S.seats.length<2)S={seats:[{n:'You',bot:0},{n:'Bot Blaze',bot:1},{n:'Bot Volt',bot:1}],hearts:'2',fuse:'10,30',bot:'1',pack:'smash'};
+let S=store.get('sp-setup',null);if(!S||!Array.isArray(S.seats))S={seats:[{n:'You',bot:0},{n:'Bot Blaze',bot:1},{n:'Bot Volt',bot:1}],hearts:'2',fuse:'10,30',bot:'1',pack:'smash'};
 if(S.pack==='sample')S.pack='smash';  // saved before the Smash pack became the built-in choice
-const saveS=()=>store.set('sp-setup',S);
-function seatsUI(){$('#seats').innerHTML=S.seats.map((s,i)=>`<div class="seat" style="--pc:${PC[i%8]}"><input data-i="${i}" value="${esc(s.n)}" maxlength="16" aria-label="Seat ${i+1} name"><select data-b="${i}" aria-label="Seat ${i+1} type"><option value="0"${s.bot?'':' selected'}>Player</option><option value="1"${s.bot?' selected':''}>Bot</option></select><button type="button" data-x="${i}" aria-label="Remove seat ${i+1}"${S.seats.length<=2?' disabled':''}>×</button></div>`).join('');
- $('#addHuman').disabled=$('#addBot').disabled=S.seats.length>=8}
+const saveS=()=>{store.set('sp-setup',S);lobbySoon()};
+// A room can be hosted with fewer than 2 seats here; without one, play needs at least 2.
+const topUp=()=>{while(S.seats.length<2)S.seats.push(S.seats.some(s=>!s.bot)?{n:BOTN.find(n=>!S.seats.some(s=>s.n===n))||'Bot',bot:1}:{n:'You',bot:0})};
+// Seats on this device come first, then players who joined the room, up to 8 in all. Anyone past that watches.
+const seated=()=>NET.role==='host'?NET.remote.slice(0,Math.max(0,8-S.seats.length)):[];
+function seatsUI(){
+ const rem=NET.role==='host'?NET.remote:[],free=Math.max(0,8-S.seats.length),n=S.seats.length+Math.min(rem.length,free);
+ $('#seats').innerHTML=S.seats.map((s,i)=>`<div class="seat" style="--pc:${PC[i%8]}"><input data-i="${i}" value="${esc(s.n)}" maxlength="16" aria-label="Seat ${i+1} name"><select data-b="${i}" aria-label="Seat ${i+1} type"><option value="0"${s.bot?'':' selected'}>Player</option><option value="1"${s.bot?' selected':''}>Bot</option></select><button type="button" data-x="${i}" aria-label="Remove seat ${i+1}"${n<=2?' disabled':''}>×</button></div>`).join('')
+  +rem.map((r,j)=>{const i=S.seats.length+j,sat=j<free;return`<div class="seat" style="--pc:${sat?PC[i%8]:'var(--line)'}"><input value="${esc(r.n)}" readonly aria-label="${sat?`Seat ${i+1}`:'Watching'}: ${esc(r.n)}, online"><span class="who${r.on&&sat?' on':''}">${!r.on?'Away':sat?'Online':'Watching'}</span><button type="button" data-kick="${esc(r.id)}" aria-label="Remove ${esc(r.n)} from the room">×</button></div>`}).join('');
+ $('#addHuman').disabled=$('#addBot').disabled=S.seats.length+rem.length>=8}
 $('#seats').oninput=$('#seats').onchange=e=>{const t=e.target;if(t.dataset.i)S.seats[t.dataset.i].n=t.value;if(t.dataset.b)S.seats[t.dataset.b].bot=+t.value;saveS()};
-$('#seats').onclick=e=>{const x=e.target.closest('[data-x]');if(x&&S.seats.length>2){S.seats.splice(+x.dataset.x,1);seatsUI();saveS()}};
+$('#seats').onclick=e=>{const x=e.target.closest('[data-x]'),k=e.target.closest('[data-kick]');if(x&&!x.disabled){S.seats.splice(+x.dataset.x,1);seatsUI();saveS()}if(k)kick(k.dataset.kick)};
 $('#addHuman').onclick=()=>{S.seats.push({n:'Player '+(S.seats.filter(s=>!s.bot).length+1),bot:0});seatsUI();saveS()};
 $('#addBot').onclick=()=>{S.seats.push({n:BOTN.find(n=>!S.seats.some(s=>s.n===n))||'Bot',bot:1});seatsUI();saveS()};
 for(const[id,k,d]of[['optHearts','hearts','2'],['optFuse','fuse','10,30'],['optBot','bot','1'],['optPack','pack','smash']]){const el=$('#'+id);el.value=S[k];if(el.value!==String(S[k])){el.value=d;S[k]=d}el.onchange=()=>{S[k]=el.value;saveS();updatePackNote()}}
@@ -446,72 +499,251 @@ function updatePackNote(){
 const setPreview=()=>{const p=poolFor(S.pack),q=p.length>=4?p:builtin();if(q.length){$('#pv').src=any(q).sil;$('#pv').hidden=false}};
 setInterval(()=>{if(!$('#setup').hidden&&!$('#play').hidden)setPreview()},3600);
 
-/* game */
+/* game. The page that runs it keeps it in G: the only page offline, or the host's page in an online room. Every page
+   draws it from pub(), the part all players may see, which during a turn holds the shadow but not its answer. */
 const BOT=[{p:.45,t:[3,8]},{p:.65,t:[2,6]},{p:.85,t:[1.4,4]}];
-let G=null,timer=0,botT=0,beat='';
-const showPlay=v=>{for(const id of['setup','game','over'])$('#'+id).hidden=id!==v;scrollTo({top:0})};
-const nextAlive=i=>{const n=G.pl.length;for(let k=1;k<=n;k++){const j=(i+k)%n;if(G.pl[j].alive)return j}return i};
+let G=null,V=null,botT=0,revT=0,beat='',silSrc='',revSrc='',seq=0;
+const VIEWS=['setup','join','lobby','game','over'];
+const showPlay=v=>{if(v==='setup')ensureSmash();if(VIEWS.every(id=>$('#'+id).hidden===(id!==v)))return;for(const id of VIEWS)$('#'+id).hidden=id!==v;scrollTo({top:0})};
+// Seats this page answers for: its own players offline or when hosting, and its own seat in someone else's room.
+const ours=p=>!!p&&!p.bot&&(NET.role==='guest'?!!p.id&&p.id===NET.id:!p.id);
+// The bomb skips online players who dropped out, unless nobody else is left.
+const nextAlive=i=>{const n=G.pl.length;let away=-1;for(let k=1;k<=n;k++){const j=(i+k)%n,p=G.pl[j];if(!p.alive)continue;if(!p.away)return j;if(away<0)away=j}return away<0?i:away};
+const setChars=a=>{$('#dlChars').innerHTML=a.map(n=>`<option value="${esc(n)}">`).join('')};
 $('#start').onclick=()=>{
  if(smash==='loading')return;const pool=poolFor(S.pack);
  if(pool.length<4){$('#packNote').textContent=`Your move pack needs at least 4 shadows. Pick ${$('#optBuiltin').textContent}, or add shadows in the Move pack tab.`;return}
+ const seats=[...S.seats.map(s=>({n:s.n.trim()||'Player',bot:+s.bot,id:''})),...seated().map(r=>({n:r.n,bot:0,id:r.id,away:!r.on}))];
+ if(seats.length<2){$('#packNote').textContent='You need at least 2 players. Add a bot, or wait for friends to join the room.';return}
  // character suggestions: the whole Smash roster (so they don't give the answer away), or the sample fighters
  const fb=smash!=='ok',chars=S.pack==='smash'&&fb?FIGHTERS:[...ROSTER,...(S.pack==='both'&&fb?FIGHTERS:[]),...pool.filter(i=>!ROSTER.some(r=>r.k[0]===canonChar(i.char))).map(i=>({n:i.char}))];
- $('#dlChars').innerHTML=[...new Set(chars.map(c=>c.n))].map(n=>`<option value="${esc(n)}">`).join('');
- G={pl:S.seats.map(s=>({n:s.n.trim()||'Player',bot:+s.bot,h:+S.hearts,m:0,named:0,alive:true})),holder:0,pool,used:new Set(),fuse:S.fuse.split(',').map(Number),phase:'turn',it:null};
- showPlay('game');newRound()};
-function newRound(){const[a,b]=G.fuse;G.t0=Date.now();G.end=G.t0+rnd(a,b)*1000;G.phase='turn';$('#log').innerHTML='';$('#fb').textContent='';clearInterval(timer);timer=setInterval(tick,100);turn()}
+ G={game:++seq,pl:seats.map(s=>({...s,h:+S.hearts,m:0,named:0,alive:true})),holder:0,pool,used:new Set(),fuse:S.fuse.split(',').map(Number),phase:'turn',it:null,chars:[...new Set(chars.map(c=>c.n))]};
+ setChars(G.chars);if(G.pl[0].away)G.holder=nextAlive(0);showPlay('game');newRound()};
+function newRound(){const[a,b]=G.fuse;G.round=++seq;G.t0=Date.now();G.end=G.t0+rnd(a,b)*1000;G.phase='turn';G.log=[];G.fb=null;G.passed=false;turn()}
 function turn(){
  let left=G.pool.filter(i=>!G.used.has(i.id));if(!left.length){G.used.clear();left=G.pool.filter(i=>i!==G.it)}
  G.it=any(left);G.used.add(G.it.id);G.charOk=false;G.miss=0;G.tier=tierOf(G.it);(stats[G.it.id]=stats[G.it.id]||{shown:0,solved:0}).shown++;saveStats();
- const p=G.pl[G.holder],tg=$('#tag'),ci=$('#gChar'),mi=$('#gMove');$('#sil').src=G.it.sil;
- $('#turnName').textContent=p.bot?`${p.n} is thinking…`:`${p.n}, who is this?`;
- tg.textContent=`Bomb's with ${p.n}`;tg.classList.remove('new');void tg.offsetWidth;tg.classList.add('new');
- ci.value=mi.value='';ci.classList.remove('ok');ci.readOnly=false;for(const el of[ci,mi,$('#gGo')])el.disabled=!!p.bot;
- board();if(p.bot)botGo(false);else ci.focus({preventScroll:true})}
-function board(){$('#board').innerHTML=G.pl.map((p,i)=>`<div class="chip${i===G.holder&&G.phase==='turn'?' hold':''}${p.alive?'':' out'}" style="--pc:${PC[i%8]}"><b><span class="pn">P${i+1}</span>${esc(p.n)}${p.bot?' <small>bot</small>':''}</b><span class="hearts" aria-label="${Math.max(0,p.h)} hearts">${'<svg><use href="#hrt"/></svg>'.repeat(Math.max(0,p.h))}</span><span class="meter" aria-label="Heart meter ${p.m} of 6"><span style="width:${Math.round(p.m/6*100)}%"></span></span></div>`).join('')}
+ G.turn=++seq;G.inp=null;G.gn=0;sync();if(G.pl[G.holder].bot)botGo(false)}
+function pub(){const it=G.it;return{phase:G.phase,game:G.game,round:G.round,turn:G.turn,holder:G.holder,age:Date.now()-G.t0,host:hostName(),
+ pl:G.pl.map(p=>({n:p.n,bot:p.bot,id:p.id,away:!!p.away,h:p.h,m:p.m,named:p.named,alive:p.alive})),
+ charOk:G.charOk,char:G.charOk?it.char:'',inp:G.inp,gn:G.gn,fb:G.fb,log:G.log,passed:G.passed,
+ reveal:G.phase==='pop'?{char:it.char,move:it.move,note:G.note}:null}}
+// Draw the game here and send it to the room. Each image goes out once (a shadow when its turn starts, the reveal
+// when the bomb pops), and anyone who (re)connects gets everything.
+const sent={};
+function sync(){silSrc=G.it.sil;revSrc=G.it.rev;draw(pub());share('*')}
+function share(to){
+ if(NET.role!=='host'||!G)return;const s=pub(),all=to==='*',m={t:'game',s};
+ const once=(k,v)=>{if(all&&sent[k]===v)return false;if(all)sent[k]=v;return true};
+ if(s.phase!=='over'&&once('sil',s.turn))m.sil=G.it.sil;
+ if(s.phase==='pop'&&once('rev',s.round))m.rev=G.it.rev;
+ if(once('chars',G.game))m.chars=G.chars;
+ netSend(to,m)}
+function draw(s){
+ const o=V,h=s.pl[s.holder],my=ours(h),nt=!o||o.turn!==s.turn,guest=NET.role==='guest',ci=$('#gChar'),mi=$('#gMove'),tg=$('#tag'),bm=$('#bomb');
+ V={...s,t0:Date.now()-(+s.age||0)};if(!quitArm)$('#quit').textContent=guest?'Leave room':'End game';
+ if(s.phase==='over'){clearTimeout(revT);$('#reveal').hidden=true;bm.classList.remove('burst');return drawOver(s)}
+ showPlay('game');board(s);$('#sil').src=silSrc;$('#watch').hidden=!guest||s.pl.some(p=>p.id===NET.id);
+ tg.textContent=`Bomb's with ${h.n}`;$('#turnName').textContent=my?`${h.n}, who is this?`:`${h.n} is thinking…`;
+ for(const el of[ci,mi,$('#gGo')])el.disabled=!my||s.phase!=='turn';
+ if(nt){tg.classList.remove('new');void tg.offsetWidth;tg.classList.add('new');ci.value=mi.value='';ci.classList.remove('ok');ci.readOnly=false;
+  if(o&&s.passed){const sp=$('#spot');sp.classList.add('pass');setTimeout(()=>sp.classList.remove('pass'),500)}}
+ if(!my&&s.inp){ci.value=s.inp.c||'';mi.value=s.inp.m||''}  // others see the holder's last guess
+ if(s.charOk){ci.value=s.char;ci.classList.add('ok');ci.readOnly=true}
+ if(s.fb)fb(s.fb.t,s.fb.c);else $('#fb').textContent='';
+ $('#log').replaceChildren(...s.log.map(x=>{const li=document.createElement('li');li.className=x.c;li.append(`${x.who}: ${x.what}`);const em=document.createElement('em');em.textContent=x.res;li.append(em);return li}));
+ if(my&&s.phase==='turn'){if(nt){ci.focus({preventScroll:true});if(guest)$('#board').scrollIntoView({block:'start',behavior:'smooth'})}else if(o&&s.gn!==o.gn){if(s.charOk){mi.select();mi.focus()}else ci.select()}}
+ if(s.phase!=='pop'){clearTimeout(revT);$('#reveal').hidden=true;bm.classList.remove('burst');return}
+ const alive=s.pl.filter(q=>q.alive).length,r=s.reveal||{};
+ $('#rvTitle').textContent=`It was ${r.char}, ${r.move}`;$('#rvSil').src=silSrc;$('#rvImg').src=revSrc;$('#rvNote').textContent=r.note||'';
+ $('#rvNext').textContent=alive<=1?'See who won':'Next round';$('#rvNext').hidden=guest;$('#rvWait').hidden=!guest;
+ $('#rvWait').textContent=`Waiting for ${s.host} to ${alive<=1?'show who won':'start the next round'}.`;
+ if(o&&o.phase==='pop'&&o.round===s.round)return;
+ // it just blew: burst the bomb, then show the reveal (straight away for a page that arrives mid-reveal)
+ bm.classList.add('burst');clearTimeout(revT);
+ revT=setTimeout(()=>{if(V&&V.phase==='pop'&&V.round===s.round){$('#reveal').hidden=false;if(!guest)$('#rvNext').focus()}},o&&o.round===s.round?450:0)}
+function board(s){const g=NET.role==='guest';$('#board').innerHTML=s.pl.map((p,i)=>{const h=Math.max(0,Math.min(9,+p.h||0)),m=Math.max(0,Math.min(6,+p.m||0));
+ return`<div class="chip${i===s.holder&&s.phase==='turn'?' hold':''}${p.alive?'':' out'}" style="--pc:${PC[i%8]}"><b><span class="pn">P${i+1}</span>${esc(p.n)}${p.bot?' <small>bot</small>':p.away&&p.alive?' <small>away</small>':g&&p.id===NET.id?' <small>you</small>':''}</b><span class="hearts" aria-label="${h} hearts">${'<svg><use href="#hrt"/></svg>'.repeat(h)}</span><span class="meter" aria-label="Heart meter ${m} of 6"><span style="width:${Math.round(m/6*100)}%"></span></span></div>`}).join('')}
 function fb(t,c){const f=$('#fb');f.textContent=t;f.className='fb '+c}
-function logIt(who,what,res,c){const li=document.createElement('li');li.className=c;li.append(`${who}: ${what}`);const em=document.createElement('em');em.textContent=res;li.append(em);const l=$('#log');l.prepend(li);while(l.children.length>6)l.lastChild.remove()}
+function logIt(who,what,res,c){G.log=[{who,what,res,c},...G.log].slice(0,6)}
 function guess(c,m){
  if(!G||G.phase!=='turn')return;const it=G.it,p=G.pl[G.holder];
- if(!c&&!G.charOk){fb('Type a character first.','no');return}
- const cOk=G.charOk||charMatch(c,it.char),mOk=!!m&&moveMatch(m,it);
+ if(!c&&!G.charOk)return;
+ const cOk=G.charOk||charMatch(c,it.char),mOk=!!m&&moveMatch(m,it);G.inp={c,m};G.gn++;
  if(cOk&&mOk){
   const pts=TIERS[G.tier][1]+(G.miss?0:1);let extra='';p.m+=pts;p.named++;if(p.m>=6){p.m-=6;if(p.h<4){p.h++;extra=' Extra heart!'}}
   stats[it.id].solved++;saveStats();logIt(p.n,`${it.char}, ${it.move}`,`${TIERS[G.tier][0]} +${pts}`,'yes');
-  fb(`${p.n} named it: ${it.char}, ${it.move}. ${TIERS[G.tier][0]} shadow, +${pts}${G.miss?'':' with the first-try bonus'}.${extra}`,'yes');
-  const sp=$('#spot');sp.classList.add('pass');setTimeout(()=>sp.classList.remove('pass'),500);
+  G.fb={t:`${p.n} named it: ${it.char}, ${it.move}. ${TIERS[G.tier][0]} shadow, +${pts}${G.miss?'':' with the first-try bonus'}.${extra}`,c:'yes'};G.passed=true;
   G.holder=nextAlive(G.holder);if(!G.pl[G.holder].bot&&G.end-Date.now()<8000)G.end=Date.now()+8000;turn();return}
- if(cOk){if(m)G.miss++;G.charOk=true;const ci=$('#gChar');ci.value=it.char;ci.classList.add('ok');ci.readOnly=true;
-  fb(m?`Character's right, it's ${it.char}. But it isn't ${m}.`:`Character's right, it's ${it.char}. Now name the move.`,'half');
-  logIt(p.n,m?`${it.char}, ${m}`:it.char,m?'right character':'character ✓','half');if(!p.bot){$('#gMove').select();$('#gMove').focus()}return}
- G.miss++;fb(`Not ${c}.`,'no');logIt(p.n,m?`${c}, ${m}`:c,'✗','no');if(!p.bot)$('#gChar').select()}
-$('#guess').onsubmit=e=>{e.preventDefault();if(G&&!G.pl[G.holder].bot)guess($('#gChar').value.trim(),$('#gMove').value.trim())};
+ if(cOk){if(m)G.miss++;G.charOk=true;G.fb={t:m?`Character's right, it's ${it.char}. But it isn't ${m}.`:`Character's right, it's ${it.char}. Now name the move.`,c:'half'};
+  logIt(p.n,m?`${it.char}, ${m}`:it.char,m?'right character':'character ✓','half');sync();return}
+ G.miss++;G.fb={t:`Not ${c}.`,c:'no'};logIt(p.n,m?`${c}, ${m}`:c,'✗','no');sync()}
+$('#guess').onsubmit=e=>{e.preventDefault();if(!V||V.phase!=='turn'||!ours(V.pl[V.holder]))return;
+ const c=$('#gChar').value.trim(),m=$('#gMove').value.trim();if(!c&&!V.charOk)return fb('Type a character first.','no');
+ if(NET.role!=='guest')return guess(c,m);
+ // a guest's guess goes to the host, which answers with the new state; don't send it twice meanwhile
+ const go=$('#gGo');go.disabled=true;setTimeout(()=>{if(V&&V.phase==='turn'&&ours(V.pl[V.holder]))go.disabled=false},3000);
+ netSend('host',{t:'guess',c,m,turn:V.turn})};
 function botGo(again){clearTimeout(botT);const sk=BOT[+S.bot]||BOT[1];botT=setTimeout(()=>{
  if(!G||G.phase!=='turn')return;const p=G.pl[G.holder];if(!p.bot)return;const it=G.it;let c=it.char,m=it.move;
  if(Math.random()>=Math.max(.15,sk.p-.08*G.tier)){const g=(moveOf(it.move)||{}).g;if(G.charOk||Math.random()<.5)m=any(MOVES.filter(x=>x.g!==g)).n;else{const pc=[...new Set(G.pool.map(i=>i.char))].filter(x=>!charMatch(x,it.char));c=pc.length?any(pc):any(ROSTER.filter(r=>!charMatch(r.n,it.char))).n}}
- $('#gChar').value=c;$('#gMove').value=m;guess(c,m);if(G&&G.phase==='turn'&&G.pl[G.holder]===p)botGo(true)},(again?rnd(1.2,3):rnd(...sk.t))*1000)}
-function tick(){if(!G||G.phase!=='turn')return;const now=Date.now(),b=Math.max(.24,1.2-(now-G.t0)/1000*.045).toFixed(1)+'s';if(b!==beat){beat=b;$('#bomb').style.setProperty('--beat',b)}if(now>=G.end)pop()}
+ guess(c,m);if(G&&G.phase==='turn'&&G.pl[G.holder]===p)botGo(true)},(again?rnd(1.2,3):rnd(...sk.t))*1000)}
+// The fuse burns on the page that runs the game; every page speeds up its bomb's beat from when the round began.
+setInterval(()=>{const now=Date.now();
+ if(V&&V.phase==='turn'){const b=Math.max(.24,1.2-(now-V.t0)/1000*.045).toFixed(1)+'s';if(b!==beat){beat=b;$('#bomb').style.setProperty('--beat',b)}}
+ if(G&&G.phase==='turn'&&now>=G.end)pop()},100);
 function pop(){
- clearInterval(timer);clearTimeout(botT);G.phase='pop';const p=G.pl[G.holder];p.h--;if(p.h<=0)p.alive=false;
- for(const el of[$('#gChar'),$('#gMove'),$('#gGo')])el.disabled=true;$('#bomb').classList.add('burst');board();
- $('#rvTitle').textContent=`It was ${G.it.char}, ${G.it.move}`;$('#rvSil').src=G.it.sil;$('#rvImg').src=G.it.rev;
- $('#rvNote').textContent=p.alive?`It blew up on ${p.n}, who has ${p.h} heart${p.h===1?'':'s'} left.`:`It blew up on ${p.n}, who is out.`;
- $('#rvNext').textContent=G.pl.filter(q=>q.alive).length<=1?'See who won':'Next round';
- setTimeout(()=>{if(G&&G.phase==='pop'){$('#reveal').hidden=false;$('#rvNext').focus()}},450)}
-$('#rvNext').onclick=()=>{$('#reveal').hidden=true;$('#bomb').classList.remove('burst');if(!G)return;if(G.pl.filter(q=>q.alive).length<=1)return over();G.holder=nextAlive(G.holder);newRound()};
-function over(){
- clearInterval(timer);clearTimeout(botT);G.phase='over';const w=G.pl.find(p=>p.alive)||G.pl[0];$('#winName').textContent=`Last fighter standing: ${w.n}`;
- $('#stand').innerHTML=`<thead><tr><th>Player</th><th class="num">Hearts</th><th class="num">Shadows named</th></tr></thead><tbody>${[...G.pl].sort((a,b)=>(b.alive-a.alive)||(b.h-a.h)||(b.named-a.named)).map(p=>`<tr><td>${esc(p.n)}</td><td class="num">${Math.max(0,p.h)}</td><td class="num">${p.named}</td></tr>`).join('')}</tbody>`;
- showPlay('over')}
-$('#again').onclick=()=>{G=null;showPlay('setup');setPreview()};
-let quitArm=0;$('#quit').onclick=e=>{const b=e.currentTarget;if(!quitArm){quitArm=1;b.textContent='Tap again to end';setTimeout(()=>{quitArm=0;b.textContent='End game'},2500);return}
- quitArm=0;b.textContent='End game';clearInterval(timer);clearTimeout(botT);G=null;$('#reveal').hidden=true;$('#bomb').classList.remove('burst');showPlay('setup')};
+ clearTimeout(botT);G.phase='pop';const p=G.pl[G.holder];p.h--;if(p.h<=0)p.alive=false;
+ G.note=p.alive?`It blew up on ${p.n}, who has ${p.h} heart${p.h===1?'':'s'} left.`:`It blew up on ${p.n}, who is out.`;sync()}
+$('#rvNext').onclick=()=>{if(!G||G.phase!=='pop')return;if(G.pl.filter(q=>q.alive).length<=1)return over();G.holder=nextAlive(G.holder);newRound()};
+function over(){clearTimeout(botT);G.phase='over';sync()}
+function drawOver(s){
+ const g=NET.role==='guest',w=s.pl.find(p=>p.alive)||s.pl[0];$('#winName').textContent=`Last fighter standing: ${w.n}`;
+ $('#stand').innerHTML=`<thead><tr><th>Player</th><th class="num">Hearts</th><th class="num">Shadows named</th></tr></thead><tbody>${[...s.pl].sort((a,b)=>(b.alive-a.alive)||(b.h-a.h)||(b.named-a.named)).map(p=>`<tr><td>${esc(p.n)}</td><td class="num">${Math.max(0,+p.h||0)}</td><td class="num">${+p.named||0}</td></tr>`).join('')}</tbody>`;
+ $('#again').hidden=g;$('#overNote').hidden=$('#overLeave').hidden=!g;$('#overNote').textContent=`Waiting for ${s.host} to start another game.`;showPlay('over')}
+// An online player left mid-game: they're out, and if they held the bomb it moves on.
+function dropOut(i){
+ const p=G.pl[i];if(!p||!p.alive)return;p.alive=false;p.h=0;p.away=true;if(G.phase==='turn')logIt(p.n,'left the room','out','no');
+ if(G.phase!=='turn')return sync();
+ if(G.pl.filter(q=>q.alive).length<=1)return over();
+ if(G.holder!==i)return sync();
+ clearTimeout(botT);G.holder=nextAlive(i);G.fb={t:`${p.n} left, so the bomb moves on.`,c:'half'};if(!G.pl[G.holder].bot&&G.end-Date.now()<8000)G.end=Date.now()+8000;turn()}
+$('#again').onclick=()=>{G=null;V=null;showPlay('setup');setPreview();lobbySoon()};
+let quitArm=0;$('#quit').onclick=e=>{const b=e.currentTarget,g=NET.role==='guest',label=()=>NET.role==='guest'?'Leave room':'End game';
+ if(!quitArm){quitArm=1;b.textContent=g?'Tap again to leave':'Tap again to end';setTimeout(()=>{quitArm=0;b.textContent=label()},2500);return}
+ quitArm=0;b.textContent=label();if(g)return leaveRoom();
+ clearTimeout(botT);clearTimeout(revT);G=null;V=null;$('#reveal').hidden=true;$('#bomb').classList.remove('burst');showPlay('setup');lobbySoon()};
+
+/* online rooms. server.mjs relays messages between the host's page, which runs the game, and the players who joined. */
+const NET={role:'',code:'',id:'',token:'',es:null,remote:[],lan:[]};
+const ss={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const auth=()=>({code:NET.code,id:NET.id,token:NET.token});
+async function api(p,b){let r;try{r=await fetch('api/'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})})}catch(e){throw new Error('offline')}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'offline');return j}
+// One send at a time, so the server passes them on in the order the game made them.
+let sendQ=Promise.resolve();
+function netSend(to,m,drop){if(!NET.role)return;const b={...auth(),to,m,drop};sendQ=sendQ.then(()=>api('send',b)).catch(()=>{})}
+async function serverUp(){if(location.protocol==='file:')return false;try{const r=await fetch('api/ping',{cache:'no-store'});return r.ok&&(await r.json()).app==='shadow-showdown'}catch(e){return false}}
+const NO_SERVER=()=>location.protocol==='file:'?'Online play needs the game server. In the game\'s folder, run node server.mjs, then open http://localhost:8000.'
+ :'Online play needs the game server. In the game\'s folder, run node server.mjs instead of this server, then open the address it prints.';
+const bar=t=>{const b=$('#netBar');b.textContent=t;b.hidden=!t};
+const netMsg=(t,c)=>{const m=$('#netMsg');m.textContent=t;m.className='small'+(c==='no'?' warn':'')};
+function listen(){
+ if(NET.es)NET.es.close();const es=new EventSource('api/events?'+new URLSearchParams(auth()));NET.es=es;
+ es.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(NET.es===es&&m&&typeof m==='object')(NET.role==='host'?hostHears:guestHears)(m)};
+ es.onopen=()=>{if(NET.es===es)bar('')};
+ // A dropped connection retries by itself. One the browser gave up on (refused, or a proxy's error page) is checked
+ // with the server: only a room it no longer has is gone. Leaving or reloading the page drops it too, harmlessly.
+ es.onerror=()=>{if(NET.es!==es||unloading)return;bar('Connection lost. Reconnecting…');if(es.readyState===2)setTimeout(()=>recheck(es),1500)}}
+async function recheck(es){if(NET.es!==es||unloading)return;
+ try{await api('check',auth());if(NET.es===es)listen()}catch(e){if(NET.es!==es)return;if(e.message==='gone')roomGone('gone');else setTimeout(()=>recheck(es),3000)}}
+let unloading=false;addEventListener('pagehide',()=>{unloading=true});
+addEventListener('pageshow',e=>{unloading=false;if(e.persisted&&NET.role)listen()});
+const GONE={closed:'The host closed the room.','host-left':'The host left, so the room closed.',stopped:'The game server stopped, so the room closed.',
+ expired:'The room closed after 12 hours.',kicked:'The host removed you from the room.',gone:'That room has closed.'};
+function roomGone(why){
+ const was=NET.role;if(NET.es)NET.es.close();Object.assign(NET,{role:'',code:'',id:'',token:'',es:null,remote:[]});ss.set('sp-host',null);ss.set('sp-guest',null);bar('');
+ clearTimeout(revT);$('#reveal').hidden=true;$('#bomb').classList.remove('burst');
+ if(was==='host'){if(G&&G.pl.some(p=>p.id)){clearTimeout(botT);G=null;V=null;showPlay('setup')}topUp();roomUI();seatsUI();saveS();netMsg(why?GONE[why]||GONE.gone:'')}
+ else{V=null;if(why){$('#jMsg').textContent=GONE[why]||GONE.gone;showPlay('join')}else showPlay('setup')}}
+
+/* hosting */
+const hostName=()=>(S.seats.find(s=>!s.bot)?.n||'').trim()||'the host';
+const uniq=n=>{n=String(n||"").trim().slice(0,16)||'Player';const taken=new Set([...S.seats.map(s=>s.n.trim().toLowerCase()),...NET.remote.map(r=>r.n.toLowerCase())]);let o=n,k=2;while(taken.has(o.toLowerCase()))o=n.slice(0,13)+' '+k++;return o};
+// Friends can't open localhost, so a page on this computer invites them to its network address.
+function inviteLink(){const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+ return(local&&NET.lan.length?NET.lan[0]+'/':location.origin+location.pathname.replace(/[^/]*$/,''))+'#join='+NET.code}
+function roomUI(){
+ const on=NET.role==='host';$('#room').hidden=!on;$('#roomBtns').hidden=on;if(!on)return;
+ const l=inviteLink(),local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);$('#roomCode').textContent=NET.code;$('#roomLink').href=$('#roomLink').textContent=l;
+ $('#roomNote').textContent=local&&!NET.lan.length?'This computer isn\'t on a network, so only browsers on it can join.'
+  :local?'Anyone on the same Wi-Fi can open the link, or tap Join a room there and type the code.':'Anyone who can open this page can join with the link or the code.'}
+$('#openRoom').onclick=async e=>{const b=e.currentTarget;b.disabled=true;netMsg('');
+ try{if(!await serverUp())return netMsg(NO_SERVER(),'no');const r=await api('open');
+  Object.assign(NET,{role:'host',code:r.code,id:'host',token:r.token,lan:Array.isArray(r.lan)?r.lan:[],remote:[]});ss.set('sp-host',{code:r.code,token:r.token,lan:NET.lan});
+  // "You" means someone else on every other screen
+  for(const s of S.seats)if(!s.bot&&norm(s.n)==='you')s.n='Host';
+  listen();roomUI();seatsUI();saveS()}
+ catch(x){netMsg(x.message==='busy'?'The server has too many rooms open. Try again in a bit.':'Couldn\'t open a room. Is node server.mjs still running?','no')}
+ finally{b.disabled=false}};
+let closeArm=0;$('#closeRoom').onclick=e=>{const b=e.currentTarget;if(!closeArm){closeArm=1;b.textContent='Tap again to close';setTimeout(()=>{closeArm=0;b.textContent='Close room'},3000);return}
+ closeArm=0;b.textContent='Close room';api('leave',auth()).catch(()=>{});roomGone('');netMsg('Room closed.')};
+$('#copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(inviteLink());netMsg('Invite link copied.')}
+ catch(x){getSelection().selectAllChildren($('#roomLink'));netMsg('Copying was blocked here. The link is selected, so copy it yourself.','no')}};
+function kick(id){const r=NET.remote.find(r=>r.id===id);if(!r)return;NET.remote=NET.remote.filter(x=>x!==r);netSend(id,{t:'kicked'},true);
+ if(G){const i=G.pl.findIndex(p=>p.id===id);if(i>=0)dropOut(i)}seatsUI();lobbySoon()}
+function lobbyMsg(){const f=S.fuse.split(','),sat=seated(),bn=builtinName();
+ return{t:'lobby',host:hostName(),seats:[...S.seats.map(s=>({n:s.n.trim()||'Player',bot:+s.bot})),...sat.map(r=>({n:r.n,id:r.id,away:!r.on}))],watching:NET.remote.length-sat.length,
+  info:`${S.hearts} heart${S.hearts==='1'?'':'s'} each · ${f[0]} to ${f[1]} s fuse · ${S.pack==='mine'?'shadows from the host\'s move pack':S.pack==='both'?`${bn} shadows and the host's move pack`:`${bn} shadows`}`}}
+let lobT=0;function lobbySoon(){if(NET.role!=='host'||G)return;clearTimeout(lobT);lobT=setTimeout(()=>{if(NET.role==='host'&&!G)netSend('*',lobbyMsg())},120)}
+function hostHears(m){
+ const r=NET.remote.find(x=>x.id===(m.id||m.from)),p=G&&r?G.pl.find(q=>q.id===r.id):null;
+ if(m.t==='clients'&&Array.isArray(m.list)){  // (re)connected: the server says who is in the room
+  const old=NET.remote;NET.remote=[];
+  for(const c of m.list.filter(c=>c&&c.id))NET.remote.push({id:String(c.id),n:old.find(x=>x.id===c.id)?.n||uniq(c.n),on:!!c.on});
+  if(G){for(const q of G.pl)if(q.id){const x=NET.remote.find(x=>x.id===q.id);q.away=!x||!x.on}draw(pub());for(const x of NET.remote)if(x.on)share(x.id)}
+  seatsUI();lobbySoon()}
+ else if(m.t==='hello'){
+  if(r)r.on=true;else NET.remote.push({id:String(m.id),n:uniq(m.n),on:true});
+  if(G){if(p)p.away=false;share(String(m.id));if(p)sync()}
+  seatsUI();lobbySoon()}
+ else if(m.t==='bye'&&r){r.on=false;if(p){p.away=true;sync()}seatsUI();lobbySoon()}
+ else if(m.t==='left'&&r){NET.remote=NET.remote.filter(x=>x!==r);if(p)dropOut(G.pl.indexOf(p));seatsUI();lobbySoon()}
+ else if(m.t==='closed')roomGone(GONE[m.why]?m.why:'gone');
+ else if(m.t==='msg'&&r){const x=m.m||{};if(x.t==='guess'&&G&&G.phase==='turn'&&x.turn===G.turn&&G.pl[G.holder].id===r.id)guess(String(x.c||'').trim().slice(0,60),String(x.m||'').trim().slice(0,60))}}
+
+/* joining */
+const okImg=u=>typeof u==='string'&&/^data:image\/(png|webp|jpeg|gif);base64,/.test(u);
+const okState=s=>!!s&&Array.isArray(s.pl)&&s.pl.length>0&&s.pl.length<=8&&['turn','pop','over'].includes(s.phase)&&!!s.pl[s.holder]&&Array.isArray(s.log);
+function guestHears(m){
+ if(m.t==='lobby')drawLobby(m);
+ else if(m.t==='game'){if(okImg(m.sil))silSrc=m.sil;if(okImg(m.rev))revSrc=m.rev;if(Array.isArray(m.chars))setChars(m.chars.map(String).slice(0,500));if(okState(m.s))draw(m.s)}
+ else if(m.t==='host-away')bar('The host dropped out. Waiting for them to come back…');
+ else if(m.t==='host-back')bar('');
+ else if(m.t==='kicked')roomGone('kicked');
+ else if(m.t==='closed')roomGone(GONE[m.why]?m.why:'closed')}
+function waitLobby(){$('#lbCode').textContent=NET.code;$('#lbSeats').innerHTML='';$('#lbNote').textContent='Joining…';$('#lbInfo').textContent='';showPlay('lobby')}
+function drawLobby(m){
+ V=null;clearTimeout(revT);$('#reveal').hidden=true;$('#bomb').classList.remove('burst');
+ const seats=Array.isArray(m.seats)?m.seats.slice(0,8):[],me=seats.findIndex(p=>p&&p.id===NET.id),host=String(m.host||'the host');
+ $('#lbCode').textContent=NET.code;
+ $('#lbSeats').innerHTML=seats.map((p,i)=>`<div class="chip" style="--pc:${PC[i%8]}"><b><span class="pn">P${i+1}</span>${esc(p.n)}${p.bot?' <small>bot</small>':i===me?' <small>you</small>':p.away?' <small>away</small>':''}</b></div>`).join('');
+ $('#lbNote').textContent=me>=0?`You're in. Waiting for ${host} to start the game.`:'The room is full, so you\'re watching. You\'ll get a seat if one opens.';
+ $('#lbInfo').textContent=[String(m.info||''),+m.watching>0?`${+m.watching} watching`:''].filter(Boolean).join(' · ');
+ showPlay('lobby')}
+$('#joinForm').onsubmit=async e=>{e.preventDefault();
+ const code=$('#jCode').value.trim().toUpperCase(),n=$('#jName').value.trim(),msg=t=>{$('#jMsg').textContent=t};
+ if(!/^[A-Z]{4}$/.test(code)){$('#jCode').focus();return msg('Room codes are 4 letters.')}
+ if(!n){$('#jName').focus();return msg('Add your name so the others know who you are.')}
+ store.set('sp-name',n);msg('');$('#jGo').disabled=true;
+ try{if(!await serverUp())return msg(NO_SERVER());const r=await api('join',{code,name:n});
+  Object.assign(NET,{role:'guest',code:r.code,id:r.id,token:r.token});ss.set('sp-guest',{code:r.code,id:r.id,token:r.token});
+  history.replaceState(null,'',location.pathname+location.search+'#play');waitLobby();listen()}
+ catch(x){msg(x.message==='no-room'?`There's no room ${code}. Check the code with whoever opened it.`:x.message==='full'?`Room ${code} is full.`:'Couldn\'t reach the game server.')}
+ finally{$('#jGo').disabled=false}};
+function leaveRoom(){api('leave',auth()).catch(()=>{});roomGone('')}
+$('#lbLeave').onclick=$('#overLeave').onclick=leaveRoom;
+$('#toJoin').onclick=()=>{location.hash='join'};$('#jBack').onclick=()=>{location.hash='play'};
+$('#jCode').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'')};
+// A reload keeps the room: a guest gets the game back, and a host keeps its room and players (a game in progress ends).
+function resume(){const h=ss.get('sp-host'),g=ss.get('sp-guest');
+ if(h&&h.code&&h.token){Object.assign(NET,{role:'host',code:h.code,id:'host',token:h.token,lan:Array.isArray(h.lan)?h.lan:[]});listen();roomUI()}
+ else if(g&&g.code&&g.id&&g.token){Object.assign(NET,{role:'guest',code:g.code,id:g.id,token:g.token});waitLobby();listen()}}
 
 /* views */
-function view(){const pack=location.hash==='#pack';$('#tabPlay').setAttribute('aria-selected',!pack);$('#tabPack').setAttribute('aria-selected',pack);$('#play').hidden=pack;$('#pack').hidden=!pack}
+let smashP=null;const ensureSmash=()=>smashP||(smashP=loadSmash());
+function view(){
+ const h=location.hash,pack=h==='#pack',j=/^#join(=|$)/.test(h);
+ $('#tabPlay').setAttribute('aria-selected',!pack);$('#tabPack').setAttribute('aria-selected',pack);$('#play').hidden=pack;$('#pack').hidden=!pack;
+ if(j&&!NET.role){const c=(h.split('=')[1]||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(c)$('#jCode').value=c;if(!$('#jName').value)$('#jName').value=store.get('sp-name','');
+  $('#jMsg').textContent='';showPlay('join');(c?$('#jName'):$('#jCode')).focus({preventScroll:true})}
+ else if(!j&&!$('#join').hidden)showPlay('setup')}
 $('#tabPlay').onclick=()=>{location.hash='play';view()};$('#tabPack').onclick=()=>{location.hash='pack';view()};
 addEventListener('hashchange',view);
-view();seatsUI();renderMine();$('#pv').hidden=true;$('#start').disabled=true;loadSmash();
+resume();if(NET.role!=='host')topUp();
+view();seatsUI();renderMine();$('#pv').hidden=true;$('#start').disabled=true;
+// a player who opened an invite link only needs the host's shadows, not the 3.5 MB pack
+if(NET.role!=='guest'&&$('#join').hidden)ensureSmash();
 DB.all().then(a=>{if(Array.isArray(a)){mine=a;renderMine()}}).catch(()=>{});
 }
 </script>
