@@ -1,6 +1,6 @@
-# Shadow Puffer
+# Shadow Showdown
 
-A pass-the-device party game. Whoever holds the puffer sees a Smash Ultimate fighter's blacked-out silhouette mid-move and has to name the character and the move before a hidden fuse pops. Hot-potato rules are inspired by Krillion's Puffer Party; silhouettes are made from Ultimate Frame Data's hitbox GIFs.
+A pass-the-device party game with a night-arena fighting-game look. Whoever holds the bomb sees a Smash Ultimate fighter's blacked-out silhouette mid-move and has to name the character and the move before its hidden fuse blows. Hot-potato rules are inspired by Krillion's Puffer Party; silhouettes are made from Ultimate Frame Data's hitbox GIFs.
 
 ## Run it
 
@@ -54,7 +54,7 @@ Edit files in `src/`, then run `python3 build.py`. The console builder on the Mo
 ## How the pieces work
 
 - **Answers:** characters and moves are compared after lowercasing and stripping punctuation, through alias lists, so "ZSS", "zero suit" and "Zero Suit Samus" all match. Moves match by group (Jab 1/2/3 are all "jab"), and each shadow can carry extra accepted names, such as a special's name.
-- **Fuse:** random 10–30 s per round. It keeps burning across passes, and a human who receives the puffer with under 8 s left is bumped back to 8 s.
+- **Fuse:** random 10–30 s per round. It keeps burning across passes, and a human who receives the bomb with under 8 s left is bumped back to 8 s.
 - **Rarity:** each shadow's solve rate on this device sets its tier (Common → Deep cut). Until a shadow has been seen 3 times, its tier is guessed from the move type. Tier points fill a 6-point heart meter.
 - **Frame picking:** each frame is scored on a downscaled copy. The picker prefers the first frame after the hitboxes end, or the one before they start when they last a long time (projectiles). It skips frames where the fighter touches the edge, and tries the next candidates if a shadow fails its checks.
 - **Overlay removal:** UFD draws on flat gray and stacks flat, translucent layers on it: white hurtboxes at about 30%, blue intangible hurtboxes, and hitbox, grab and other bubbles in palette colors at 50%. So every overlay patch is exactly the background plus some whole layers. A flood starts at the background and enters a flat patch only when its color is the color beside it with exactly one layer added or removed. It snaps to the exact layered color at each step, so errors never add up, and it steps over the thin capsule outlines and anti-aliased edges between patches. The fighter seen through an overlay is textured and never matches those exact colors, so the flood stops at the fighter's outline wherever the capsules are. Afterwards, thin leftovers that run along an overlay (rims, crosshairs) or are mostly faint afterimage rings are dropped, while thin parts of the fighter such as knives and swords stay. Moves that still come out as a circle or capsule, a plain blob, scattered pieces, or too small in their GIF are dropped.

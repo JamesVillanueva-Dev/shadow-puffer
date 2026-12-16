@@ -40,18 +40,18 @@ function ufdEntries(){
 }
 async function ufdPack(dry){
   const cn=(document.title.split(' - ')[0]||document.querySelector('.charactername')?.textContent||'').trim(),list=pickUfdMoves(ufdEntries(),16);
-  if(!list.length){console.log('Shadow Puffer: no moves here. Open a character page on ultimateframedata.com and run this again.');return 0}
+  if(!list.length){console.log('Shadow Showdown: no moves here. Open a character page on ultimateframedata.com and run this again.');return 0}
   const moves=[],dropped=[];
   for(const[i,it]of list.entries()){
-    console.log(`Shadow Puffer: ${i+1}/${list.length} ${it.t}`);
+    console.log(`Shadow Showdown: ${i+1}/${list.length} ${it.t}`);
     try{const s=await makeShadow(new Uint8Array(await(await fetch(it.u)).arrayBuffer()));
-      if(s.drop){dropped.push(it.t);console.log(`Shadow Puffer: left out ${it.t} (${s.drop})`)}
+      if(s.drop){dropped.push(it.t);console.log(`Shadow Showdown: left out ${it.t} (${s.drop})`)}
       else moves.push({id:'u-'+norm(cn)+'-'+norm(it.t),char:cn,...parseMoveName(it.t),sil:s.sil,rev:s.rev})}
-    catch(e){console.warn('Shadow Puffer: skipped',it.t,e)}
+    catch(e){console.warn('Shadow Showdown: skipped',it.t,e)}
     await new Promise(r=>setTimeout(r,250))}
   if(dry)return moves;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'shadow-puffer',v:1,moves})],{type:'application/json'}));
   a.download=norm(cn)+'.shadowpack.json';document.body.append(a);a.click();a.remove();
-  console.log(`Shadow Puffer: saved ${moves.length} moves for ${cn}${dropped.length?` (left out ${dropped.length}: ${dropped.join(', ')})`:''}. Drop the file into the game's Move pack tab.`);return moves.length;
+  console.log(`Shadow Showdown: saved ${moves.length} moves for ${cn}${dropped.length?` (left out ${dropped.length}: ${dropped.join(', ')})`:''}. Drop the file into the game's Move pack tab.`);return moves.length;
 }
 const CORE_LIB=[isGif,frameSource,toB64,silURL,revURL,makeShadow,ufdEntries,ufdPack];
